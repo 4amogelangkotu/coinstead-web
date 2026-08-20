@@ -5,7 +5,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { Account, Category, StatementTransactionPreview } from "@/lib/types";
+import type {
+  Account,
+  Category,
+  StatementImportCapabilities,
+  StatementParseMethod,
+  StatementParseResult,
+  StatementTransactionPreview,
+} from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -24,15 +31,20 @@ export default function ImportPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [accountId, setAccountId] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [method, setMethod] = useState<StatementParseMethod>("auto");
+  const [aiAvailable, setAiAvailable] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [rows, setRows] = useState<ReviewRow[] | null>(null);
+  const [methodUsed, setMethodUsed] = useState<"claude" | "local" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    Promise.all([api.get<Account[]>("/accounts").then(setAccounts), api.get<Category[]>("/categories").then(setCategories)]).catch(
-      (err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load accounts/categories")
-    );
+    Promise.all([
+      api.get<Account[]>("/accounts").then(setAccounts),
+      api.get<Category[]>("/categories").then(setCategories),
+      api.get<StatementImportCapabilities>("/statement-imports/capabilities").then((c) => setAiAvailable(c.aiAvailable)),
+    ]).catch((err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load accounts/categories"));
   }, []);
 
   function categoryName(id: string) {
@@ -43,15 +55,15 @@ export default function ImportPage() {
     if (!accountId || !file) return;
     setParsing(true);
     setRows(null);
+    setMethodUsed(null);
     try {
       const form = new FormData();
       form.append("accountId", accountId);
+      form.append("method", method);
       form.append("file", file);
-      const result = await api.postForm<{ transactions: StatementTransactionPreview[] }>(
-        "/statement-imports/parse",
-        form
-      );
+      const result = await api.postForm<StatementParseResult>("/statement-imports/parse", form);
       setRows(result.transactions.map((t) => ({ ...t, include: !t.isDuplicate })));
+      setMethodUsed(result.method);
       toast.success(`Found ${result.transactions.length} transaction(s)`);
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to parse statement");
@@ -133,13 +145,31 @@ export default function ImportPage() {
             />
           </div>
 
+          <div className="flex flex-col gap-2 sm:max-w-xs">
+            <Label>Parsing method</Label>
+            <Select value={method} onValueChange={(v) => setMethod((v ?? "auto") as StatementParseMethod)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">Automatic{aiAvailable ? " (AI, falls back to local)" : " (local)"}</SelectItem>
+                {aiAvailable && <SelectItem value="claude">AI-assisted (Claude)</SelectItem>}
+                <SelectItem value="local">Local only (no AI, nothing leaves your server)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div>
             <Button onClick={handleParse} disabled={!accountId || !file || parsing}>
               {parsing ? "Parsing statement..." : "Parse statement"}
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
-            The PDF is sent to Claude for extraction. Nothing is saved until you review and confirm below.
+            {method === "local"
+              ? "The PDF is parsed locally on the server with pattern matching — nothing is sent anywhere. Nothing is saved until you review and confirm below."
+              : aiAvailable
+                ? "Depending on the method above, the PDF may be sent to Claude for extraction. Nothing is saved until you review and confirm below."
+                : "No AI key is configured on the server, so the PDF is parsed locally with pattern matching. Nothing is saved until you review and confirm below."}
           </p>
         </CardContent>
       </Card>
@@ -147,7 +177,12 @@ export default function ImportPage() {
       {rows && (
         <Card>
           <CardHeader>
-            <CardTitle>Review {rows.length} extracted transaction(s)</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              Review {rows.length} extracted transaction(s)
+              {methodUsed && (
+                <Badge variant="outline">Parsed with {methodUsed === "claude" ? "Claude AI" : "local parser"}</Badge>
+              )}
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <Table>

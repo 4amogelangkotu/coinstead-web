@@ -98,7 +98,14 @@ export interface StatementTransactionPreview {
   isDuplicate: boolean;
 }
 
+export type StatementParseMethod = "auto" | "claude" | "local";
+
 export interface StatementParseResult {
   accountId: string;
+  method: "claude" | "local";
   transactions: StatementTransactionPreview[];
+}
+
+export interface StatementImportCapabilities {
+  aiAvailable: boolean;
 }

@@ -43,7 +43,7 @@ src/
 
 ## Statement import
 
-`/import` lets you upload a bank/financial statement PDF, which the API sends to Claude for extraction. Nothing is saved on upload — you get a review table (date, description, amount, type, suggested category, duplicate flag) where you can adjust categories and uncheck rows before confirming the import. Requires `ANTHROPIC_API_KEY` to be set on the API.
+`/import` lets you upload a bank/financial statement PDF and choose a parsing method: **Automatic** (AI if the API has `ANTHROPIC_API_KEY` configured, otherwise local), **AI-assisted (Claude)** (only offered when the API reports it's available, via `GET /statement-imports/capabilities`), or **Local only** (regex-based, nothing leaves the server). Nothing is saved on upload — you get a review table (date, description, amount, type, suggested category, duplicate flag, and which method actually ran) where you can adjust categories and uncheck rows before confirming the import.
 
 ## Notes
 
