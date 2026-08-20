@@ -1,6 +1,6 @@
 export function formatCurrency(value: number | string) {
   const amount = typeof value === "string" ? Number(value) : value;
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(amount);
+  return new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(amount);
 }
 
 export function formatDate(value: string) {
