@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Personal Budgeting Web
 
-## Getting Started
+Web frontend for the [personal-budgeting-api](https://github.com/4amogelangkotu/personal-budgeting-api): accounts, categories, transactions, budgets, recurring transactions, and spend/monthly reports, behind JWT-authenticated login and registration.
 
-First, run the development server:
+## Stack
+
+- Next.js (App Router) + TypeScript
+- Tailwind CSS + shadcn/ui (Base UI primitives)
+- Plain `fetch` API client with a Bearer token attached per request
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # point NEXT_PUBLIC_API_URL at your running API
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Requires the [personal-budgeting-api](https://github.com/4amogelangkotu/personal-budgeting-api) running and reachable at `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api/v1`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Auth
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The JWT is kept in memory and mirrored to `sessionStorage` (cleared when the tab closes) rather than `localStorage`, to limit the window an XSS payload could exfiltrate it. See `src/context/auth-context.tsx`.
 
-## Learn More
+## Project structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+  app/
+    login/, register/        public routes
+    (app)/                   authenticated routes behind src/app/(app)/layout.tsx,
+                              one folder per resource (accounts, categories,
+                              transactions, budgets, recurring, reports, dashboard)
+  components/
+    nav.tsx                  top nav + logout
+    ui/                      shadcn/ui components
+  context/auth-context.tsx   login/register/logout + token storage
+  lib/
+    api-client.ts            fetch wrapper, attaches Authorization header
+    types.ts                 API response types
+    format.ts                currency/date formatting
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `Select` components map entity ids to display labels via `SelectValue`'s render-function prop (`{(value) => label}`) — the underlying Base UI select shows raw values otherwise.
+- Initial page loads use `Promise.all` and surface failures as toasts rather than failing silently.
