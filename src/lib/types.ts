@@ -1,0 +1,89 @@
+export type AccountType = "CHECKING" | "SAVINGS" | "CREDIT_CARD" | "CASH" | "INVESTMENT";
+export type CategoryType = "INCOME" | "EXPENSE";
+export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
+export type BudgetPeriod = "WEEKLY" | "MONTHLY" | "YEARLY";
+export type RecurringFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  createdAt?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  type: AccountType;
+  balance: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  type: CategoryType;
+  createdAt: string;
+}
+
+export interface Transaction {
+  id: string;
+  accountId: string;
+  categoryId: string | null;
+  type: TransactionType;
+  amount: string;
+  description: string | null;
+  date: string;
+  createdAt: string;
+}
+
+export interface TransactionPage {
+  items: Transaction[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface Budget {
+  id: string;
+  categoryId: string;
+  category?: Category;
+  amount: string;
+  period: BudgetPeriod;
+  startDate: string;
+  currentPeriod: { start: string; end: string };
+  spent: number;
+  remaining: number;
+  percentUsed: number;
+}
+
+export interface RecurringTransaction {
+  id: string;
+  accountId: string;
+  categoryId: string | null;
+  type: TransactionType;
+  amount: string;
+  description: string | null;
+  frequency: RecurringFrequency;
+  nextRunDate: string;
+  active: boolean;
+}
+
+export interface SpendByCategory {
+  categoryId: string | null;
+  categoryName: string;
+  total: number;
+}
+
+export interface MonthlySummary {
+  month: string;
+  income: number;
+  expense: number;
+  net: number;
+}

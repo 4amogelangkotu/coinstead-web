@@ -1,0 +1,275 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { api, ApiClientError } from "@/lib/api-client";
+import { formatCurrency, formatDate } from "@/lib/format";
+import type { Account, Category, RecurringFrequency, RecurringTransaction, TransactionType } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
+const FREQUENCIES: RecurringFrequency[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
+
+export default function RecurringPage() {
+  const [items, setItems] = useState<RecurringTransaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [running, setRunning] = useState(false);
+
+  const [accountId, setAccountId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [type, setType] = useState<TransactionType>("EXPENSE");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+  const [frequency, setFrequency] = useState<RecurringFrequency>("MONTHLY");
+  const [nextRunDate, setNextRunDate] = useState("");
+
+  function accountName(id: string) {
+    return accounts.find((a) => a.id === id)?.name ?? "-";
+  }
+
+  function categoryName(id: string | null) {
+    if (!id) return "Uncategorized";
+    return categories.find((c) => c.id === id)?.name ?? "Uncategorized";
+  }
+
+  function loadRecurring() {
+    return api.get<RecurringTransaction[]>("/recurring-transactions").then(setItems);
+  }
+
+  useEffect(() => {
+    Promise.all([
+      loadRecurring(),
+      api.get<Account[]>("/accounts").then(setAccounts),
+      api.get<Category[]>("/categories").then(setCategories),
+    ])
+      .catch((err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load recurring transactions"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleCreate(e: FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await api.post("/recurring-transactions", {
+        accountId,
+        categoryId: categoryId || undefined,
+        type,
+        amount: Number(amount),
+        description: description || undefined,
+        frequency,
+        nextRunDate: new Date(nextRunDate).toISOString(),
+      });
+      setAmount("");
+      setDescription("");
+      setOpen(false);
+      await loadRecurring();
+      toast.success("Recurring transaction created");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to create recurring transaction");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      await api.delete(`/recurring-transactions/${id}`);
+      await loadRecurring();
+      toast.success("Deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete");
+    }
+  }
+
+  async function handleRunDue() {
+    setRunning(true);
+    try {
+      const result = await api.post<{ created: number }>("/recurring-transactions/run");
+      toast.success(`${result.created} transaction(s) created`);
+      await loadRecurring();
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to run due recurring transactions");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Recurring transactions</h1>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleRunDue} disabled={running}>
+            {running ? "Running..." : "Run due now"}
+          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button disabled={accounts.length === 0} />}>New recurring</DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>New recurring transaction</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleCreate} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <Label>Account</Label>
+                  <Select value={accountId} onValueChange={(v) => setAccountId(v ?? "")} required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select account">
+                        {(value: string | null) => (value ? accountName(value) : "Select account")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Category</Label>
+                  <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Uncategorized">
+                        {(value: string | null) => categoryName(value)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Type</Label>
+                  <Select value={type} onValueChange={(v) => setType(v as TransactionType)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TRANSACTION_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {t}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="amount">Amount</Label>
+                  <Input
+                    id="amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="description">Description</Label>
+                  <Input id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Frequency</Label>
+                  <Select value={frequency} onValueChange={(v) => setFrequency(v as RecurringFrequency)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FREQUENCIES.map((f) => (
+                        <SelectItem key={f} value={f}>
+                          {f}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="nextRunDate">Next run date</Label>
+                  <Input
+                    id="nextRunDate"
+                    type="date"
+                    required
+                    value={nextRunDate}
+                    onChange={(e) => setNextRunDate(e.target.value)}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="submit" disabled={submitting || !accountId || !nextRunDate}>
+                    {submitting ? "Creating..." : "Create"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {loading ? (
+        <p className="text-muted-foreground">Loading...</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Description</TableHead>
+              <TableHead>Account</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+              <TableHead>Frequency</TableHead>
+              <TableHead>Next run</TableHead>
+              <TableHead className="w-0" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>{r.description || "-"}</TableCell>
+                <TableCell>{accountName(r.accountId)}</TableCell>
+                <TableCell>
+                  <Badge variant={r.type === "EXPENSE" ? "destructive" : "secondary"}>{r.type}</Badge>
+                </TableCell>
+                <TableCell className="text-right">{formatCurrency(r.amount)}</TableCell>
+                <TableCell>{r.frequency}</TableCell>
+                <TableCell>{formatDate(r.nextRunDate)}</TableCell>
+                <TableCell>
+                  <Button variant="ghost" size="sm" onClick={() => handleDelete(r.id)}>
+                    Delete
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {items.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center text-muted-foreground">
+                  No recurring transactions yet.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}
