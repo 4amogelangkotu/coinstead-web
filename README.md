@@ -1,6 +1,6 @@
 # Personal Budgeting Web
 
-Web frontend for the [personal-budgeting-api](https://github.com/4amogelangkotu/personal-budgeting-api): accounts, categories, transactions, budgets, recurring transactions, and spend/monthly reports, behind JWT-authenticated login and registration.
+Web frontend for the [personal-budgeting-api](https://github.com/4amogelangkotu/personal-budgeting-api): accounts, categories, transactions, budgets, recurring transactions, spend/monthly reports, and PDF statement import, behind JWT-authenticated login and registration.
 
 ## Stack
 
@@ -30,7 +30,7 @@ src/
     login/, register/        public routes
     (app)/                   authenticated routes behind src/app/(app)/layout.tsx,
                               one folder per resource (accounts, categories,
-                              transactions, budgets, recurring, reports, dashboard)
+                              transactions, budgets, recurring, reports, import, dashboard)
   components/
     nav.tsx                  top nav + logout
     ui/                      shadcn/ui components
@@ -41,7 +41,12 @@ src/
     format.ts                currency/date formatting
 ```
 
+## Statement import
+
+`/import` lets you upload a bank/financial statement PDF, which the API sends to Claude for extraction. Nothing is saved on upload — you get a review table (date, description, amount, type, suggested category, duplicate flag) where you can adjust categories and uncheck rows before confirming the import. Requires `ANTHROPIC_API_KEY` to be set on the API.
+
 ## Notes
 
 - `Select` components map entity ids to display labels via `SelectValue`'s render-function prop (`{(value) => label}`) — the underlying Base UI select shows raw values otherwise.
 - Initial page loads use `Promise.all` and surface failures as toasts rather than failing silently.
+- `api.postForm()` sends a raw `FormData` body (no `Content-Type` override) so the browser sets the multipart boundary — used for the PDF upload.

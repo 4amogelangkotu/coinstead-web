@@ -87,3 +87,18 @@ export interface MonthlySummary {
   expense: number;
   net: number;
 }
+
+export interface StatementTransactionPreview {
+  date: string;
+  description: string;
+  amount: number;
+  type: "INCOME" | "EXPENSE";
+  categoryId: string | null;
+  categoryName: string | null;
+  isDuplicate: boolean;
+}
+
+export interface StatementParseResult {
+  accountId: string;
+  transactions: StatementTransactionPreview[];
+}

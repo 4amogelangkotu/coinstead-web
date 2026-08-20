@@ -11,6 +11,7 @@ const links = [
   { href: "/accounts", label: "Accounts" },
   { href: "/categories", label: "Categories" },
   { href: "/transactions", label: "Transactions" },
+  { href: "/import", label: "Import" },
   { href: "/budgets", label: "Budgets" },
   { href: "/recurring", label: "Recurring" },
   { href: "/reports", label: "Reports" },

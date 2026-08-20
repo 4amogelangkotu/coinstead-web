@@ -1,0 +1,215 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { api, ApiClientError } from "@/lib/api-client";
+import { formatCurrency, formatDate } from "@/lib/format";
+import type { Account, Category, StatementTransactionPreview } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+interface ReviewRow extends StatementTransactionPreview {
+  include: boolean;
+}
+
+export default function ImportPage() {
+  const router = useRouter();
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [accountId, setAccountId] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [parsing, setParsing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [rows, setRows] = useState<ReviewRow[] | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    Promise.all([api.get<Account[]>("/accounts").then(setAccounts), api.get<Category[]>("/categories").then(setCategories)]).catch(
+      (err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load accounts/categories")
+    );
+  }, []);
+
+  function categoryName(id: string) {
+    return categories.find((c) => c.id === id)?.name ?? "Category";
+  }
+
+  async function handleParse() {
+    if (!accountId || !file) return;
+    setParsing(true);
+    setRows(null);
+    try {
+      const form = new FormData();
+      form.append("accountId", accountId);
+      form.append("file", file);
+      const result = await api.postForm<{ transactions: StatementTransactionPreview[] }>(
+        "/statement-imports/parse",
+        form
+      );
+      setRows(result.transactions.map((t) => ({ ...t, include: !t.isDuplicate })));
+      toast.success(`Found ${result.transactions.length} transaction(s)`);
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to parse statement");
+    } finally {
+      setParsing(false);
+    }
+  }
+
+  function updateRow(index: number, patch: Partial<ReviewRow>) {
+    setRows((prev) => (prev ? prev.map((r, i) => (i === index ? { ...r, ...patch } : r)) : prev));
+  }
+
+  async function handleImport() {
+    if (!rows) return;
+    const toImport = rows.filter((r) => r.include);
+    if (toImport.length === 0) return;
+
+    setImporting(true);
+    try {
+      const result = await api.post<{ created: number }>("/statement-imports/commit", {
+        accountId,
+        transactions: toImport.map((r) => ({
+          date: r.date,
+          description: r.description,
+          amount: r.amount,
+          type: r.type,
+          categoryId: r.categoryId,
+        })),
+      });
+      toast.success(`Imported ${result.created} transaction(s)`);
+      router.push("/transactions");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to import transactions");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  const includedCount = rows?.filter((r) => r.include).length ?? 0;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold">Import statement</h1>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Upload a PDF statement</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2 sm:max-w-xs">
+            <Label>Account</Label>
+            <Select value={accountId} onValueChange={(v) => setAccountId(v ?? "")} required>
+              <SelectTrigger>
+                <SelectValue placeholder="Select account">
+                  {(value: string | null) =>
+                    value ? accounts.find((a) => a.id === value)?.name : "Select account"
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:max-w-xs">
+            <Label htmlFor="statement-file">Statement PDF</Label>
+            <input
+              ref={fileInputRef}
+              id="statement-file"
+              type="file"
+              accept="application/pdf"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium"
+            />
+          </div>
+
+          <div>
+            <Button onClick={handleParse} disabled={!accountId || !file || parsing}>
+              {parsing ? "Parsing statement..." : "Parse statement"}
+            </Button>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            The PDF is sent to Claude for extraction. Nothing is saved until you review and confirm below.
+          </p>
+        </CardContent>
+      </Card>
+
+      {rows && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Review {rows.length} extracted transaction(s)</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-0">Include</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, index) => (
+                  <TableRow key={index}>
+                    <TableCell>
+                      <Checkbox
+                        checked={row.include}
+                        onCheckedChange={(checked) => updateRow(index, { include: checked })}
+                      />
+                    </TableCell>
+                    <TableCell>{formatDate(row.date)}</TableCell>
+                    <TableCell>{row.description}</TableCell>
+                    <TableCell>
+                      <Badge variant={row.type === "EXPENSE" ? "destructive" : "secondary"}>{row.type}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">{formatCurrency(row.amount)}</TableCell>
+                    <TableCell>
+                      <Select
+                        value={row.categoryId ?? ""}
+                        onValueChange={(v) => updateRow(index, { categoryId: v || null })}
+                      >
+                        <SelectTrigger size="sm">
+                          <SelectValue placeholder="Uncategorized">
+                            {(value: string | null) => (value ? categoryName(value) : "Uncategorized")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell>{row.isDuplicate && <Badge variant="outline">Possible duplicate</Badge>}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+
+            <div>
+              <Button onClick={handleImport} disabled={includedCount === 0 || importing}>
+                {importing ? "Importing..." : `Import ${includedCount} transaction(s)`}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
