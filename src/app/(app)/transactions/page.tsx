@@ -3,13 +3,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import type { Account, Category, Transaction, TransactionPage, TransactionType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Amount } from "@/components/amount";
+import { TransactionTypeBadge } from "@/components/transaction-type-badge";
+import { TransactionTypeIcon } from "@/components/transaction-type-icon";
 import {
   Dialog,
   DialogContent,
@@ -341,13 +343,20 @@ export default function TransactionsPage() {
             {page?.items.map((t) => (
               <TableRow key={t.id}>
                 <TableCell>{formatDate(t.date)}</TableCell>
-                <TableCell>{t.description || "-"}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <TransactionTypeIcon type={t.type} className="size-7" />
+                    <span>{t.description || "-"}</span>
+                  </div>
+                </TableCell>
                 <TableCell>{accountName(t.accountId)}</TableCell>
                 <TableCell>{categoryName(t.categoryId)}</TableCell>
                 <TableCell>
-                  <Badge variant={t.type === "EXPENSE" ? "destructive" : "secondary"}>{t.type}</Badge>
+                  <TransactionTypeBadge type={t.type} />
                 </TableCell>
-                <TableCell className="text-right">{formatCurrency(t.amount)}</TableCell>
+                <TableCell className="text-right">
+                  <Amount value={t.amount} type={t.type} />
+                </TableCell>
                 <TableCell>
                   <Button variant="ghost" size="sm" onClick={() => handleDelete(t)}>
                     Delete

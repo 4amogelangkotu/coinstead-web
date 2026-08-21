@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -120,8 +121,13 @@ export default function CategoriesPage() {
               <TableRow key={category.id}>
                 <TableCell className="font-medium">{category.name}</TableCell>
                 <TableCell>
-                  <Badge variant={category.type === "EXPENSE" ? "destructive" : "secondary"}>
-                    {category.type}
+                  <Badge variant={category.type === "EXPENSE" ? "destructive" : "success"}>
+                    {category.type === "EXPENSE" ? (
+                      <ArrowDownLeft />
+                    ) : (
+                      <ArrowUpRight />
+                    )}
+                    {category.type === "EXPENSE" ? "Expense" : "Income"}
                   </Badge>
                 </TableCell>
                 <TableCell>
