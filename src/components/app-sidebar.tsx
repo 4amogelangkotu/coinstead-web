@@ -1,0 +1,91 @@
+"use client";
+
+import { useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  LayoutDashboard,
+  LogOut,
+  PiggyBank,
+  Repeat,
+  Tags,
+  Upload,
+  Wallet,
+} from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import { useAuth } from "@/context/auth-context";
+
+const links = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/accounts", label: "Accounts", icon: Wallet },
+  { href: "/categories", label: "Categories", icon: Tags },
+  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+  { href: "/import", label: "Import", icon: Upload },
+  { href: "/budgets", label: "Budgets", icon: PiggyBank },
+  { href: "/recurring", label: "Recurring", icon: Repeat },
+  { href: "/reports", label: "Reports", icon: BarChart3 },
+];
+
+export function AppSidebar() {
+  const pathname = usePathname();
+  const { user, logout } = useAuth();
+  const { setOpenMobile } = useSidebar();
+
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [pathname, setOpenMobile]);
+
+  return (
+    <Sidebar collapsible="offcanvas">
+      <SidebarHeader className="px-3 py-3">
+        <span className="px-1 text-sm font-semibold">Personal Budgeting</span>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {links.map((link) => {
+                const Icon = link.icon;
+                const isActive = pathname.startsWith(link.href);
+                return (
+                  <SidebarMenuItem key={link.href}>
+                    <SidebarMenuButton render={<Link href={link.href} />} isActive={isActive}>
+                      <Icon />
+                      <span>{link.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem className="flex items-center justify-between gap-2 px-1">
+            <span className="truncate text-sm text-muted-foreground">{user?.name}</span>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={logout}>
+              <LogOut />
+              <span>Log out</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}

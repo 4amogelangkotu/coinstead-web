@@ -90,7 +90,7 @@ export default function TransactionsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Transactions</h1>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button disabled={accounts.length === 0} />}>New transaction</DialogTrigger>

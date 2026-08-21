@@ -32,8 +32,8 @@ src/
                               one folder per resource (accounts, categories,
                               transactions, budgets, recurring, reports, import, dashboard)
   components/
-    nav.tsx                  top nav + logout
-    ui/                      shadcn/ui components
+    app-sidebar.tsx          nav sidebar (desktop) / slide-out drawer (mobile, <768px) + logout
+    ui/                      shadcn/ui components, including the sidebar/sheet/tooltip primitives
   context/auth-context.tsx   login/register/logout + token storage
   lib/
     api-client.ts            fetch wrapper, attaches Authorization header
@@ -51,8 +51,12 @@ src/
 - Initial page loads use `Promise.all` and surface failures as toasts rather than failing silently.
 - `api.postForm()` sends a raw `FormData` body (no `Content-Type` override) so the browser sets the multipart boundary — used for the PDF upload.
 
+## Navigation
+
+`src/components/app-sidebar.tsx` (shadcn's `Sidebar` primitive) renders as a persistent left sidebar on desktop and collapses into a `Sheet` slide-out drawer on screens under 768px, opened via the hamburger `SidebarTrigger` in the header. The drawer auto-closes on route change (`setOpenMobile(false)` on pathname change) since the layout persists across client-side navigation within the `(app)` route group.
+
 ## Deployment
 
 Live at `https://personal-budgeting-web.vercel.app`, deployed via `vercel --prod` (standard zero-config Next.js deploy). `NEXT_PUBLIC_API_URL` is set as a production env var to `https://personal-budgeting-api.vercel.app/api/v1`.
 
-The GitHub repo isn't connected for auto-deploy-on-push (same issue as the API repo — `vercel link` couldn't authorize it; needs the GitHub App connected via the Vercel dashboard). Until then, redeploy manually with `vercel --prod` after pushing.
+The GitHub repo is connected to the Vercel project, so pushes to `main` auto-deploy to production.
