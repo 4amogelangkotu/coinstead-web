@@ -22,6 +22,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 
+const PAGE_SIZES = [25, 50, 100];
+
 export default function TransactionsPage() {
   const [page, setPage] = useState<TransactionPage | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -29,6 +31,9 @@ export default function TransactionsPage() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const [pageNumber, setPageNumber] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState<string>("");
@@ -45,15 +50,22 @@ export default function TransactionsPage() {
     return categories.find((c) => c.id === id)?.name ?? "Uncategorized";
   }
 
-  function loadTransactions() {
-    return api.get<TransactionPage>("/transactions?pageSize=25").then(setPage);
+  function loadTransactions(targetPage: number, targetPageSize: number) {
+    return api.get<TransactionPage>(`/transactions?page=${targetPage}&pageSize=${targetPageSize}`).then(setPage);
   }
 
   useEffect(() => {
-    Promise.all([loadTransactions(), api.get<Account[]>("/accounts").then(setAccounts), api.get<Category[]>("/categories").then(setCategories)])
+    Promise.all([api.get<Account[]>("/accounts").then(setAccounts), api.get<Category[]>("/categories").then(setCategories)]).catch(
+      (err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load accounts/categories")
+    );
+  }, []);
+
+  useEffect(() => {
+    loadTransactions(pageNumber, pageSize)
       .catch((err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load transactions"))
       .finally(() => setLoading(false));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageNumber, pageSize]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -69,7 +81,8 @@ export default function TransactionsPage() {
       setAmount("");
       setDescription("");
       setOpen(false);
-      await loadTransactions();
+      if (pageNumber === 1) await loadTransactions(1, pageSize);
+      else setPageNumber(1);
       toast.success("Transaction added");
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to add transaction");
@@ -81,12 +94,17 @@ export default function TransactionsPage() {
   async function handleDelete(t: Transaction) {
     try {
       await api.delete(`/transactions/${t.id}`);
-      await loadTransactions();
+      const isLastItemOnPage = page?.items.length === 1 && pageNumber > 1;
+      const targetPage = isLastItemOnPage ? pageNumber - 1 : pageNumber;
+      if (targetPage === pageNumber) await loadTransactions(targetPage, pageSize);
+      else setPageNumber(targetPage);
       toast.success("Transaction deleted");
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to delete transaction");
     }
   }
+
+  const totalPages = page ? Math.max(1, Math.ceil(page.total / page.pageSize)) : 1;
 
   return (
     <div className="flex flex-col gap-4">
@@ -216,6 +234,58 @@ export default function TransactionsPage() {
             )}
           </TableBody>
         </Table>
+      )}
+
+      {page && page.total > 0 && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">
+            Showing {(pageNumber - 1) * page.pageSize + 1}
+            {"–"}
+            {Math.min(pageNumber * page.pageSize, page.total)} of {page.total}
+          </p>
+          <div className="flex items-center gap-3">
+            <Select
+              value={String(pageSize)}
+              onValueChange={(v) => {
+                if (!v) return;
+                setPageSize(Number(v));
+                setPageNumber(1);
+              }}
+            >
+              <SelectTrigger size="sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAGE_SIZES.map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {size} / page
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+                disabled={pageNumber <= 1}
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                Page {pageNumber} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPageNumber((p) => Math.min(totalPages, p + 1))}
+                disabled={pageNumber >= totalPages}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
