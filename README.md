@@ -50,3 +50,9 @@ src/
 - `Select` components map entity ids to display labels via `SelectValue`'s render-function prop (`{(value) => label}`) — the underlying Base UI select shows raw values otherwise.
 - Initial page loads use `Promise.all` and surface failures as toasts rather than failing silently.
 - `api.postForm()` sends a raw `FormData` body (no `Content-Type` override) so the browser sets the multipart boundary — used for the PDF upload.
+
+## Deployment
+
+Live at `https://personal-budgeting-web.vercel.app`, deployed via `vercel --prod` (standard zero-config Next.js deploy). `NEXT_PUBLIC_API_URL` is set as a production env var to `https://personal-budgeting-api.vercel.app/api/v1`.
+
+The GitHub repo isn't connected for auto-deploy-on-push (same issue as the API repo — `vercel link` couldn't authorize it; needs the GitHub App connected via the Vercel dashboard). Until then, redeploy manually with `vercel --prod` after pushing.
