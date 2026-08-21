@@ -132,6 +132,22 @@ export default function TransactionsPage() {
     }
   }
 
+  async function handleCategoryChange(t: Transaction, newCategoryId: string | null) {
+    if (newCategoryId === t.categoryId) return;
+    setPage((prev) =>
+      prev ? { ...prev, items: prev.items.map((item) => (item.id === t.id ? { ...item, categoryId: newCategoryId } : item)) } : prev
+    );
+    try {
+      await api.patch(`/transactions/${t.id}`, { categoryId: newCategoryId });
+      toast.success("Category updated");
+    } catch (err) {
+      setPage((prev) =>
+        prev ? { ...prev, items: prev.items.map((item) => (item.id === t.id ? { ...item, categoryId: t.categoryId } : item)) } : prev
+      );
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to update category");
+    }
+  }
+
   async function handleDelete(t: Transaction) {
     try {
       await api.delete(`/transactions/${t.id}`);
@@ -350,7 +366,21 @@ export default function TransactionsPage() {
                   </div>
                 </TableCell>
                 <TableCell>{accountName(t.accountId)}</TableCell>
-                <TableCell>{categoryName(t.categoryId)}</TableCell>
+                <TableCell>
+                  <Select value={t.categoryId ?? ""} onValueChange={(v) => handleCategoryChange(t, v || null)}>
+                    <SelectTrigger size="sm">
+                      <SelectValue>{(value: string | null) => (value ? categoryName(value) : "Uncategorized")}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">Uncategorized</SelectItem>
+                      {categories.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
                 <TableCell>
                   <TransactionTypeBadge type={t.type} />
                 </TableCell>
