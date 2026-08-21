@@ -35,6 +35,17 @@ export default function TransactionsPage() {
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [filterAccountId, setFilterAccountId] = useState("");
+  const [filterCategoryId, setFilterCategoryId] = useState("");
+  const [filterType, setFilterType] = useState<TransactionType | "">("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  const hasActiveFilters =
+    !!searchInput || !!filterAccountId || !!filterCategoryId || !!filterType || !!dateFrom || !!dateTo;
+
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState<string>("");
   const [type, setType] = useState<TransactionType>("EXPENSE");
@@ -51,7 +62,27 @@ export default function TransactionsPage() {
   }
 
   function loadTransactions(targetPage: number, targetPageSize: number) {
-    return api.get<TransactionPage>(`/transactions?page=${targetPage}&pageSize=${targetPageSize}`).then(setPage);
+    const params = new URLSearchParams();
+    params.set("page", String(targetPage));
+    params.set("pageSize", String(targetPageSize));
+    if (filterAccountId) params.set("accountId", filterAccountId);
+    if (filterCategoryId) params.set("categoryId", filterCategoryId);
+    if (filterType) params.set("type", filterType);
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    if (dateFrom) params.set("from", new Date(`${dateFrom}T00:00:00.000`).toISOString());
+    if (dateTo) params.set("to", new Date(`${dateTo}T23:59:59.999`).toISOString());
+    return api.get<TransactionPage>(`/transactions?${params.toString()}`).then(setPage);
+  }
+
+  function clearFilters() {
+    setSearchInput("");
+    setDebouncedSearch("");
+    setFilterAccountId("");
+    setFilterCategoryId("");
+    setFilterType("");
+    setDateFrom("");
+    setDateTo("");
+    setPageNumber(1);
   }
 
   useEffect(() => {
@@ -61,11 +92,19 @@ export default function TransactionsPage() {
   }, []);
 
   useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setPageNumber(1);
+    }, 350);
+    return () => clearTimeout(timeout);
+  }, [searchInput]);
+
+  useEffect(() => {
     loadTransactions(pageNumber, pageSize)
       .catch((err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load transactions"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageNumber, pageSize]);
+  }, [pageNumber, pageSize, debouncedSearch, filterAccountId, filterCategoryId, filterType, dateFrom, dateTo]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -192,6 +231,97 @@ export default function TransactionsPage() {
         </Dialog>
       </div>
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Input
+          placeholder="Search description..."
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          className="sm:w-56"
+        />
+        <Select
+          value={filterAccountId}
+          onValueChange={(v) => {
+            setFilterAccountId(v ?? "");
+            setPageNumber(1);
+          }}
+        >
+          <SelectTrigger size="sm">
+            <SelectValue>{(value: string | null) => (value ? accountName(value) : "All accounts")}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All accounts</SelectItem>
+            {accounts.map((a) => (
+              <SelectItem key={a.id} value={a.id}>
+                {a.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filterCategoryId}
+          onValueChange={(v) => {
+            setFilterCategoryId(v ?? "");
+            setPageNumber(1);
+          }}
+        >
+          <SelectTrigger size="sm">
+            <SelectValue>{(value: string | null) => (value ? categoryName(value) : "All categories")}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All categories</SelectItem>
+            {categories.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filterType}
+          onValueChange={(v) => {
+            setFilterType((v as TransactionType | "") ?? "");
+            setPageNumber(1);
+          }}
+        >
+          <SelectTrigger size="sm">
+            <SelectValue>{(value: string | null) => value || "All types"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All types</SelectItem>
+            {TRANSACTION_TYPES.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          type="date"
+          aria-label="From date"
+          value={dateFrom}
+          onChange={(e) => {
+            setDateFrom(e.target.value);
+            setPageNumber(1);
+          }}
+          className="sm:w-40"
+        />
+        <Input
+          type="date"
+          aria-label="To date"
+          value={dateTo}
+          onChange={(e) => {
+            setDateTo(e.target.value);
+            setPageNumber(1);
+          }}
+          className="sm:w-40"
+        />
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </div>
+
       {loading ? (
         <p className="text-muted-foreground">Loading...</p>
       ) : (
@@ -228,7 +358,7 @@ export default function TransactionsPage() {
             {page?.items.length === 0 && (
               <TableRow>
                 <TableCell colSpan={7} className="text-center text-muted-foreground">
-                  No transactions yet.
+                  {hasActiveFilters ? "No transactions match your filters." : "No transactions yet."}
                 </TableCell>
               </TableRow>
             )}
