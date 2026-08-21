@@ -95,6 +95,7 @@ export interface StatementTransactionPreview {
   type: "INCOME" | "EXPENSE";
   categoryId: string | null;
   categoryName: string | null;
+  isNewCategory: boolean;
   isDuplicate: boolean;
 }
 

@@ -91,6 +91,7 @@ export default function ImportPage() {
           amount: r.amount,
           type: r.type,
           categoryId: r.categoryId,
+          categoryName: r.categoryId ? undefined : (r.categoryName ?? undefined),
         })),
       });
       toast.success(`Imported ${result.created} transaction(s)`);
@@ -213,23 +214,42 @@ export default function ImportPage() {
                     </TableCell>
                     <TableCell className="text-right">{formatCurrency(row.amount)}</TableCell>
                     <TableCell>
-                      <Select
-                        value={row.categoryId ?? ""}
-                        onValueChange={(v) => updateRow(index, { categoryId: v || null })}
-                      >
-                        <SelectTrigger size="sm">
-                          <SelectValue placeholder="Uncategorized">
-                            {(value: string | null) => (value ? categoryName(value) : "Uncategorized")}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {categories.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div className="flex flex-col gap-1">
+                        <Select
+                          value={row.categoryId ?? ""}
+                          onValueChange={(v) =>
+                            updateRow(
+                              index,
+                              v
+                                ? { categoryId: v, isNewCategory: false }
+                                : { categoryId: null, categoryName: null, isNewCategory: false }
+                            )
+                          }
+                        >
+                          <SelectTrigger size="sm">
+                            <SelectValue placeholder="Uncategorized">
+                              {(value: string | null) =>
+                                value
+                                  ? categoryName(value)
+                                  : row.isNewCategory && row.categoryName
+                                    ? row.categoryName
+                                    : "Uncategorized"
+                              }
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">Uncategorized</SelectItem>
+                            {categories.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {row.isNewCategory && row.categoryName && (
+                          <span className="text-xs text-muted-foreground">New category</span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>{row.isDuplicate && <Badge variant="outline">Possible duplicate</Badge>}</TableCell>
                   </TableRow>
