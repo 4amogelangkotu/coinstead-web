@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatCurrency } from "@/lib/format";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,6 +19,7 @@ function defaultTargetDate(): string {
 }
 
 export function SavingsGoalCalculator() {
+  const formatCurrency = useFormatCurrency();
   const [goal, setGoal] = useState("100000");
   const [current, setCurrent] = useState("0");
   const [targetDate, setTargetDate] = useState(defaultTargetDate);

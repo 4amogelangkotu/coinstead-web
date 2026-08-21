@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatCurrency } from "@/lib/format";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +39,7 @@ function buildYearlySchedule(principal: number, monthlyRate: number, months: num
 }
 
 export function LoanCalculator() {
+  const formatCurrency = useFormatCurrency();
   const [amount, setAmount] = useState("250000");
   const [rate, setRate] = useState("11.5");
   const [years, setYears] = useState("20");

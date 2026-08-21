@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatCurrency } from "@/lib/format";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { Account, AccountType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import { AccountTypeIcon, ACCOUNT_TYPE_LABELS } from "@/components/account-type-
 const ACCOUNT_TYPES: AccountType[] = ["CHECKING", "SAVINGS", "CREDIT_CARD", "CASH", "INVESTMENT"];
 
 export default function AccountsPage() {
+  const formatCurrency = useFormatCurrency();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);

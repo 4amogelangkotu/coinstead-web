@@ -5,7 +5,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowDownLeft, ArrowUpRight, PiggyBank, Wallet } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatCurrency, formatDate, budgetIndicatorClass } from "@/lib/format";
+import { formatDate, budgetIndicatorClass } from "@/lib/format";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Amount } from "@/components/amount";
@@ -13,6 +14,7 @@ import { TransactionTypeIcon } from "@/components/transaction-type-icon";
 import type { Account, Budget, MonthlySummary, TransactionPage } from "@/lib/types";
 
 export default function DashboardPage() {
+  const formatCurrency = useFormatCurrency();
   const [netWorth, setNetWorth] = useState<number | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);

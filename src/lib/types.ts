@@ -4,10 +4,13 @@ export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
 export type BudgetPeriod = "WEEKLY" | "MONTHLY" | "YEARLY";
 export type RecurringFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 
+export type CurrencyCode = "ZAR" | "USD" | "EUR" | "GBP" | "AUD" | "CAD" | "NGN" | "KES" | "INR" | "JPY";
+
 export interface User {
   id: string;
   email: string;
   name: string;
+  currency?: CurrencyCode;
   createdAt?: string;
 }
 

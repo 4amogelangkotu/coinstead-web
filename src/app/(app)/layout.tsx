@@ -17,6 +17,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/calculator": "Calculator",
   "/recurring": "Recurring transactions",
   "/reports": "Reports",
+  "/profile": "Profile",
+  "/settings": "Settings",
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,33 @@
-export function formatCurrency(value: number | string) {
+export const CURRENCIES = [
+  { code: "ZAR", label: "South African Rand (ZAR)" },
+  { code: "USD", label: "US Dollar (USD)" },
+  { code: "EUR", label: "Euro (EUR)" },
+  { code: "GBP", label: "British Pound (GBP)" },
+  { code: "AUD", label: "Australian Dollar (AUD)" },
+  { code: "CAD", label: "Canadian Dollar (CAD)" },
+  { code: "NGN", label: "Nigerian Naira (NGN)" },
+  { code: "KES", label: "Kenyan Shilling (KES)" },
+  { code: "INR", label: "Indian Rupee (INR)" },
+  { code: "JPY", label: "Japanese Yen (JPY)" },
+] as const;
+
+const CURRENCY_LOCALES: Record<string, string> = {
+  ZAR: "en-ZA",
+  USD: "en-US",
+  EUR: "de-DE",
+  GBP: "en-GB",
+  AUD: "en-AU",
+  CAD: "en-CA",
+  NGN: "en-NG",
+  KES: "en-KE",
+  INR: "en-IN",
+  JPY: "ja-JP",
+};
+
+export function formatCurrency(value: number | string, currency: string = "ZAR") {
   const amount = typeof value === "string" ? Number(value) : value;
-  return new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(amount);
+  const locale = CURRENCY_LOCALES[currency] ?? "en-US";
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
 }
 
 export function formatDate(value: string) {

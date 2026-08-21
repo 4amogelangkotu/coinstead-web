@@ -1,4 +1,6 @@
-import { formatCurrency } from "@/lib/format";
+"use client";
+
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import type { MonthlySummary } from "@/lib/types";
 
 function monthLabel(month: string) {
@@ -7,6 +9,7 @@ function monthLabel(month: string) {
 }
 
 export function MonthlyTrendChart({ data }: { data: MonthlySummary[] }) {
+  const formatCurrency = useFormatCurrency();
   const maxValue = Math.max(1, ...data.flatMap((m) => [m.income, m.expense]));
 
   return (
