@@ -66,6 +66,23 @@ export interface Budget {
   percentUsed: number;
 }
 
+export interface SavingsGoal {
+  id: string;
+  accountId: string;
+  accountName: string;
+  name: string;
+  targetAmount: number;
+  targetDate: string | null;
+  createdAt: string;
+  currentAmount: number;
+  percentUsed: number;
+  remaining: number;
+  reached: boolean;
+  monthsRemaining: number | null;
+  requiredMonthlyContribution: number | null;
+  onTrack: boolean | null;
+}
+
 export interface RecurringTransaction {
   id: string;
   accountId: string;
