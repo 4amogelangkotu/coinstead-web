@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
   BarChart3,
+  Calculator,
   LayoutDashboard,
   LogOut,
   PiggyBank,
@@ -36,6 +37,7 @@ const links = [
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/import", label: "Import", icon: Upload },
   { href: "/budgets", label: "Budgets", icon: PiggyBank },
+  { href: "/calculator", label: "Calculator", icon: Calculator },
   { href: "/recurring", label: "Recurring", icon: Repeat },
   { href: "/reports", label: "Reports", icon: BarChart3 },
 ];
