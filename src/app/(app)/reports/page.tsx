@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { MonthlySummary, SpendByCategory } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SpendByCategoryChart } from "@/components/charts/spend-by-category-chart";
+import { MonthlyTrendChart } from "@/components/charts/monthly-trend-chart";
 
 export default function ReportsPage() {
   const [spendByCategory, setSpendByCategory] = useState<SpendByCategory[]>([]);
@@ -19,8 +22,6 @@ export default function ReportsPage() {
     ]).finally(() => setLoading(false));
   }, []);
 
-  const maxSpend = Math.max(1, ...spendByCategory.map((s) => s.total));
-
   if (loading) return <p className="text-muted-foreground">Loading...</p>;
 
   return (
@@ -32,60 +33,67 @@ export default function ReportsPage() {
           <CardHeader>
             <CardTitle>Spend by category</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {spendByCategory.length === 0 && <p className="text-sm text-muted-foreground">No expenses yet.</p>}
-            {spendByCategory.map((s) => (
-              <div key={s.categoryId ?? "uncategorized"} className="flex flex-col gap-1">
-                <div className="flex justify-between text-sm">
-                  <span>{s.categoryName}</span>
-                  <span className="text-muted-foreground">{formatCurrency(s.total)}</span>
-                </div>
-                <div className="h-2 rounded-full bg-muted">
-                  <div
-                    className="h-2 rounded-full bg-primary"
-                    style={{ width: `${(s.total / maxSpend) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+          <CardContent>
+            {spendByCategory.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No expenses yet.</p>
+            ) : (
+              <SpendByCategoryChart data={spendByCategory} />
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Monthly summary</CardTitle>
+            <CardTitle>Income vs. expense</CardTitle>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Month</TableHead>
-                  <TableHead className="text-right">Income</TableHead>
-                  <TableHead className="text-right">Expense</TableHead>
-                  <TableHead className="text-right">Net</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {monthlySummary.map((m) => (
-                  <TableRow key={m.month}>
-                    <TableCell>{m.month}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(m.income)}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(m.expense)}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(m.net)}</TableCell>
-                  </TableRow>
-                ))}
-                {monthlySummary.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground">
-                      No data yet.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+            {monthlySummary.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No data yet.</p>
+            ) : (
+              <MonthlyTrendChart data={monthlySummary} />
+            )}
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Monthly summary</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Month</TableHead>
+                <TableHead className="text-right">Income</TableHead>
+                <TableHead className="text-right">Expense</TableHead>
+                <TableHead className="text-right">Net</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {monthlySummary.map((m) => (
+                <TableRow key={m.month}>
+                  <TableCell>{m.month}</TableCell>
+                  <TableCell className="text-right text-primary">{formatCurrency(m.income)}</TableCell>
+                  <TableCell className="text-right text-destructive">{formatCurrency(m.expense)}</TableCell>
+                  <TableCell
+                    className={cn("text-right font-medium", m.net < 0 ? "text-destructive" : "text-primary")}
+                  >
+                    {formatCurrency(m.net)}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {monthlySummary.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center text-muted-foreground">
+                    No data yet.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }

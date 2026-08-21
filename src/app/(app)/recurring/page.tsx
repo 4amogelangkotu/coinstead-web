@@ -3,13 +3,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import type { Account, Category, RecurringFrequency, RecurringTransaction, TransactionType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Amount } from "@/components/amount";
+import { TransactionTypeBadge } from "@/components/transaction-type-badge";
 import {
   Dialog,
   DialogContent,
@@ -248,9 +249,11 @@ export default function RecurringPage() {
                 <TableCell>{r.description || "-"}</TableCell>
                 <TableCell>{accountName(r.accountId)}</TableCell>
                 <TableCell>
-                  <Badge variant={r.type === "EXPENSE" ? "destructive" : "secondary"}>{r.type}</Badge>
+                  <TransactionTypeBadge type={r.type} />
                 </TableCell>
-                <TableCell className="text-right">{formatCurrency(r.amount)}</TableCell>
+                <TableCell className="text-right">
+                  <Amount value={r.amount} type={r.type} />
+                </TableCell>
                 <TableCell>{r.frequency}</TableCell>
                 <TableCell>{formatDate(r.nextRunDate)}</TableCell>
                 <TableCell>

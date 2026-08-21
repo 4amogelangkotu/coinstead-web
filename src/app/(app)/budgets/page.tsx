@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, budgetIndicatorClass } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Budget, BudgetPeriod, Category } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,12 +156,15 @@ export default function BudgetsPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
-                <Progress value={Math.min(budget.percentUsed, 100)} />
+                <Progress
+                  value={Math.min(budget.percentUsed, 100)}
+                  indicatorClassName={budgetIndicatorClass(budget.percentUsed)}
+                />
                 <div className="flex justify-between text-sm text-muted-foreground">
                   <span>{formatCurrency(budget.spent)} spent</span>
                   <span>{formatCurrency(budget.amount)} budget</span>
                 </div>
-                <p className="text-sm text-muted-foreground">
+                <p className={cn("text-sm", budget.remaining < 0 ? "text-destructive" : "text-muted-foreground")}>
                   {budget.period.charAt(0) + budget.period.slice(1).toLowerCase()} ·{" "}
                   {budget.remaining >= 0
                     ? `${formatCurrency(budget.remaining)} remaining`

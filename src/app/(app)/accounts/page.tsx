@@ -4,11 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Account, AccountType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AccountTypeIcon, ACCOUNT_TYPE_LABELS } from "@/components/account-type-icon";
 
 const ACCOUNT_TYPES: AccountType[] = ["CHECKING", "SAVINGS", "CREDIT_CARD", "CASH", "INVESTMENT"];
 
@@ -90,7 +92,7 @@ export default function AccountsPage() {
                   <SelectContent>
                     {ACCOUNT_TYPES.map((t) => (
                       <SelectItem key={t} value={t}>
-                        {t}
+                        {ACCOUNT_TYPE_LABELS[t]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -118,38 +120,37 @@ export default function AccountsPage() {
 
       {loading ? (
         <p className="text-muted-foreground">Loading...</p>
+      ) : accounts.length === 0 ? (
+        <p className="text-muted-foreground">No accounts yet.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead className="text-right">Balance</TableHead>
-              <TableHead className="w-0" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {accounts.map((account) => (
-              <TableRow key={account.id}>
-                <TableCell className="font-medium">{account.name}</TableCell>
-                <TableCell>{account.type}</TableCell>
-                <TableCell className="text-right">{formatCurrency(account.balance)}</TableCell>
-                <TableCell>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {accounts.map((account) => (
+            <Card key={account.id}>
+              <CardContent className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <AccountTypeIcon type={account.type} />
+                    <div>
+                      <p className="font-medium">{account.name}</p>
+                      <p className="text-sm text-muted-foreground">{ACCOUNT_TYPE_LABELS[account.type]}</p>
+                    </div>
+                  </div>
                   <Button variant="ghost" size="sm" onClick={() => handleDelete(account.id)}>
                     Delete
                   </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-            {accounts.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  No accounts yet.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+                </div>
+                <p
+                  className={cn(
+                    "text-2xl font-semibold tabular-nums",
+                    Number(account.balance) < 0 && "text-destructive"
+                  )}
+                >
+                  {formatCurrency(account.balance)}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       )}
     </div>
   );

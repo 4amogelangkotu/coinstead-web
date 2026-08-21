@@ -27,6 +27,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/auth-context";
+import { BrandMark } from "@/components/brand-mark";
 
 const links = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -51,7 +52,10 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="offcanvas">
       <SidebarHeader className="px-3 py-3">
-        <span className="px-1 text-sm font-semibold">Personal Budgeting</span>
+        <div className="flex items-center gap-2 px-1">
+          <BrandMark className="size-7 rounded-lg [&_svg]:size-4" />
+          <span className="text-sm font-semibold">Personal Budgeting</span>
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -62,7 +66,11 @@ export function AppSidebar() {
                 const isActive = pathname.startsWith(link.href);
                 return (
                   <SidebarMenuItem key={link.href}>
-                    <SidebarMenuButton render={<Link href={link.href} />} isActive={isActive}>
+                    <SidebarMenuButton
+                      render={<Link href={link.href} />}
+                      isActive={isActive}
+                      className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
+                    >
                       <Icon />
                       <span>{link.label}</span>
                     </SidebarMenuButton>

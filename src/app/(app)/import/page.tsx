@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import type {
   Account,
   Category,
@@ -20,6 +20,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Amount } from "@/components/amount";
+import { TransactionTypeBadge } from "@/components/transaction-type-badge";
 
 interface ReviewRow extends StatementTransactionPreview {
   include: boolean;
@@ -213,9 +215,11 @@ export default function ImportPage() {
                     <TableCell>{formatDate(row.date)}</TableCell>
                     <TableCell>{row.description}</TableCell>
                     <TableCell>
-                      <Badge variant={row.type === "EXPENSE" ? "destructive" : "secondary"}>{row.type}</Badge>
+                      <TransactionTypeBadge type={row.type} />
                     </TableCell>
-                    <TableCell className="text-right">{formatCurrency(row.amount)}</TableCell>
+                    <TableCell className="text-right">
+                      <Amount value={row.amount} type={row.type} />
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <Select
