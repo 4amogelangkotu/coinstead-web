@@ -1,4 +1,6 @@
-import { formatCurrency } from "@/lib/format";
+"use client";
+
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import type { SpendByCategory } from "@/lib/types";
 
 // Fixed categorical hue order (validated for CVD-safe adjacent contrast) —
@@ -18,6 +20,7 @@ const CATEGORY_COLOR_VARS = [
 const MAX_SLOTS = 8;
 
 export function SpendByCategoryChart({ data }: { data: SpendByCategory[] }) {
+  const formatCurrency = useFormatCurrency();
   const sorted = [...data].sort((a, b) => b.total - a.total);
   const top = sorted.slice(0, MAX_SLOTS - 1);
   const rest = sorted.slice(MAX_SLOTS - 1);

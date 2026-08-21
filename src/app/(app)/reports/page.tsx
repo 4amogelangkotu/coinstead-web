@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
-import { formatCurrency } from "@/lib/format";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { MonthlySummary, SpendByCategory } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { SpendByCategoryChart } from "@/components/charts/spend-by-category-char
 import { MonthlyTrendChart } from "@/components/charts/monthly-trend-chart";
 
 export default function ReportsPage() {
+  const formatCurrency = useFormatCurrency();
   const [spendByCategory, setSpendByCategory] = useState<SpendByCategory[]>([]);
   const [monthlySummary, setMonthlySummary] = useState<MonthlySummary[]>([]);
   const [loading, setLoading] = useState(true);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatCurrency } from "@/lib/format";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ const SLICES = [
 ] as const;
 
 export function BudgetSplitCalculator() {
+  const formatCurrency = useFormatCurrency();
   const [income, setIncome] = useState("30000");
   const [needsPct, setNeedsPct] = useState("50");
   const [wantsPct, setWantsPct] = useState("30");

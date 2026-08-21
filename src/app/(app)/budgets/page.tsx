@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatCurrency, budgetIndicatorClass } from "@/lib/format";
+import { budgetIndicatorClass } from "@/lib/format";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { Budget, BudgetPeriod, Category } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 const PERIODS: BudgetPeriod[] = ["WEEKLY", "MONTHLY", "YEARLY"];
 
 export default function BudgetsPage() {
+  const formatCurrency = useFormatCurrency();
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);

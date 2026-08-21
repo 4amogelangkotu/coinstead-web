@@ -12,6 +12,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => void;
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -62,8 +63,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.push("/login");
   }
 
+  // Called after a profile update so the rest of the app (name in the sidebar,
+  // currency everywhere money is shown) reflects the change immediately.
+  function updateUser(nextUser: User) {
+    setUser(nextUser);
+    if (token) sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, user: nextUser }));
+  }
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

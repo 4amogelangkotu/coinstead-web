@@ -11,8 +11,10 @@ import {
   LogOut,
   PiggyBank,
   Repeat,
+  Settings,
   Tags,
   Upload,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import {
@@ -87,6 +89,26 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center justify-between gap-2 px-1">
             <span className="truncate text-sm text-muted-foreground">{user?.name}</span>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              render={<Link href="/profile" />}
+              isActive={pathname.startsWith("/profile")}
+              className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
+            >
+              <UserRound />
+              <span>Profile</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              render={<Link href="/settings" />}
+              isActive={pathname.startsWith("/settings")}
+              className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
+            >
+              <Settings />
+              <span>Settings</span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={logout}>
