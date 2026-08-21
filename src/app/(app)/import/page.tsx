@@ -111,7 +111,7 @@ export default function ImportPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Upload a PDF statement</CardTitle>
+          <CardTitle>Upload a statement</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:max-w-xs">
@@ -135,15 +135,18 @@ export default function ImportPage() {
           </div>
 
           <div className="flex flex-col gap-2 sm:max-w-xs">
-            <Label htmlFor="statement-file">Statement PDF</Label>
+            <Label htmlFor="statement-file">Statement file (PDF or CSV)</Label>
             <input
               ref={fileInputRef}
               id="statement-file"
               type="file"
-              accept="application/pdf"
+              accept="application/pdf,.pdf,.csv,text/csv"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium"
             />
+            <p className="text-xs text-muted-foreground">
+              CSV files need a header row with columns like Date, Description, and Amount (or Debit/Credit).
+            </p>
           </div>
 
           <div className="flex flex-col gap-2 sm:max-w-xs">
@@ -167,10 +170,10 @@ export default function ImportPage() {
           </div>
           <p className="text-sm text-muted-foreground">
             {method === "local"
-              ? "The PDF is parsed locally on the server with pattern matching — nothing is sent anywhere. Nothing is saved until you review and confirm below."
+              ? "The file is parsed locally on the server with pattern matching — nothing is sent anywhere. Nothing is saved until you review and confirm below."
               : aiAvailable
-                ? "Depending on the method above, the PDF may be sent to Claude for extraction. Nothing is saved until you review and confirm below."
-                : "No AI key is configured on the server, so the PDF is parsed locally with pattern matching. Nothing is saved until you review and confirm below."}
+                ? "Depending on the method above, the file may be sent to Claude for extraction and/or categorization. Nothing is saved until you review and confirm below."
+                : "No AI key is configured on the server, so the file is parsed locally with pattern matching. Nothing is saved until you review and confirm below."}
           </p>
         </CardContent>
       </Card>
