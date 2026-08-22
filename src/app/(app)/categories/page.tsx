@@ -66,6 +66,7 @@ export default function CategoriesPage() {
   const [ruleKeyword, setRuleKeyword] = useState("");
   const [ruleCategoryId, setRuleCategoryId] = useState("");
   const [addingRule, setAddingRule] = useState(false);
+  const [generatingRules, setGeneratingRules] = useState(false);
 
   function categoryName(id: string) {
     return categories.find((c) => c.id === id)?.name ?? "Category";
@@ -125,6 +126,23 @@ export default function CategoriesPage() {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to add rule");
     } finally {
       setAddingRule(false);
+    }
+  }
+
+  async function handleGenerateRules() {
+    setGeneratingRules(true);
+    try {
+      const result = await api.post<{ created: number }>("/category-rules/generate-from-history", {});
+      await loadRules();
+      toast.success(
+        result.created > 0
+          ? `Generated ${result.created} rule${result.created === 1 ? "" : "s"} from your categorized transactions`
+          : "No new rules found — your categorized transactions didn't have any recurring, unambiguous keywords left"
+      );
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to generate rules");
+    } finally {
+      setGeneratingRules(false);
     }
   }
 
@@ -235,13 +253,25 @@ export default function CategoriesPage() {
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Auto-categorization rules</CardTitle>
-          <CardDescription>
-            When a statement import sees a description containing a keyword below, it assigns that category directly —
-            ahead of the built-in guesses — so recurring merchants and codes (e.g. &quot;PayShop&quot;, &quot;SSD Other Chq
-            WDL&quot;) categorize themselves on future imports.
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle>Auto-categorization rules</CardTitle>
+            <CardDescription>
+              When a statement import sees a description containing a keyword below, it assigns that category directly —
+              ahead of the built-in guesses — so recurring merchants and codes (e.g. &quot;PayShop&quot;, &quot;SSD Other Chq
+              WDL&quot;) categorize themselves on future imports.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            disabled={generatingRules}
+            onClick={handleGenerateRules}
+          >
+            {generatingRules ? "Generating..." : "Generate from history"}
+          </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <form onSubmit={handleAddRule} className="flex flex-col gap-2 sm:flex-row sm:items-end">
