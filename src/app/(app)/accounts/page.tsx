@@ -4,26 +4,20 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
+import { isLiabilityAccountType } from "@/lib/accounts";
 import { cn } from "@/lib/utils";
 import type { Account, AccountType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AccountTypeIcon, ACCOUNT_TYPE_LABELS } from "@/components/account-type-icon";
 import { PaginationControls } from "@/components/pagination-controls";
 import { usePagination } from "@/hooks/use-pagination";
 
-const ACCOUNT_TYPES: AccountType[] = ["CHECKING", "SAVINGS", "CREDIT_CARD", "CASH", "INVESTMENT"];
+const ACCOUNT_TYPES: AccountType[] = ["CHECKING", "SAVINGS", "CREDIT_CARD", "CASH", "INVESTMENT", "CREDIT_ACCOUNT"];
 
 export default function AccountsPage() {
   const formatCurrency = useFormatCurrency();
@@ -31,10 +25,18 @@ export default function AccountsPage() {
   const pagination = usePagination(accounts, 9);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("CHECKING");
   const [balance, setBalance] = useState("0");
-  const [submitting, setSubmitting] = useState(false);
+  const [creditLimit, setCreditLimit] = useState("");
+  const [minimumPayment, setMinimumPayment] = useState("");
+  const [paymentDueDay, setPaymentDueDay] = useState("");
+  const [interestRate, setInterestRate] = useState("");
+
+  const isLiability = isLiabilityAccountType(type);
 
   function loadAccounts() {
     return api.get<Account[]>("/accounts").then(setAccounts);
@@ -44,19 +46,60 @@ export default function AccountsPage() {
     loadAccounts().finally(() => setLoading(false));
   }, []);
 
-  async function handleCreate(e: FormEvent) {
+  function openCreateDialog() {
+    setEditingAccount(null);
+    setName("");
+    setType("CHECKING");
+    setBalance("0");
+    setCreditLimit("");
+    setMinimumPayment("");
+    setPaymentDueDay("");
+    setInterestRate("");
+    setOpen(true);
+  }
+
+  function openEditDialog(account: Account) {
+    setEditingAccount(account);
+    setName(account.name);
+    setType(account.type);
+    setBalance(account.balance);
+    setCreditLimit(account.creditLimit ?? "");
+    setMinimumPayment(account.minimumPayment ?? "");
+    setPaymentDueDay(account.paymentDueDay != null ? String(account.paymentDueDay) : "");
+    setInterestRate(account.interestRate ?? "");
+    setOpen(true);
+  }
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.post("/accounts", { name, type, balance: Number(balance) });
-      setName("");
-      setBalance("0");
-      setType("CHECKING");
+      if (editingAccount) {
+        await api.patch(`/accounts/${editingAccount.id}`, {
+          name,
+          type,
+          creditLimit: isLiability && creditLimit ? Number(creditLimit) : null,
+          minimumPayment: isLiability && minimumPayment ? Number(minimumPayment) : null,
+          paymentDueDay: isLiability && paymentDueDay ? Number(paymentDueDay) : null,
+          interestRate: isLiability && interestRate ? Number(interestRate) : null,
+        });
+        toast.success("Account updated");
+      } else {
+        await api.post("/accounts", {
+          name,
+          type,
+          balance: Number(balance),
+          creditLimit: isLiability && creditLimit ? Number(creditLimit) : undefined,
+          minimumPayment: isLiability && minimumPayment ? Number(minimumPayment) : undefined,
+          paymentDueDay: isLiability && paymentDueDay ? Number(paymentDueDay) : undefined,
+          interestRate: isLiability && interestRate ? Number(interestRate) : undefined,
+        });
+        toast.success("Account created");
+      }
       setOpen(false);
       await loadAccounts();
-      toast.success("Account created");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to create account");
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to save account");
     } finally {
       setSubmitting(false);
     }
@@ -76,16 +119,22 @@ export default function AccountsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Accounts</h1>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button />}>New account</DialogTrigger>
+        <Button onClick={openCreateDialog}>New account</Button>
+        <Dialog
+          open={open}
+          onOpenChange={(o) => {
+            setOpen(o);
+            if (!o) setEditingAccount(null);
+          }}
+        >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>New account</DialogTitle>
+              <DialogTitle>{editingAccount ? "Edit account" : "New account"}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
+                <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. TFG Account" />
               </div>
               <div className="flex flex-col gap-2">
                 <Label>Type</Label>
@@ -101,20 +150,81 @@ export default function AccountsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {isLiability && (
+                  <p className="text-xs text-muted-foreground">
+                    A liability — balance is the amount you owe, and it&apos;s subtracted from your net worth instead
+                    of added.
+                  </p>
+                )}
               </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="balance">Starting balance</Label>
-                <Input
-                  id="balance"
-                  type="number"
-                  step="0.01"
-                  value={balance}
-                  onChange={(e) => setBalance(e.target.value)}
-                />
-              </div>
+              {!editingAccount && (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="balance">{isLiability ? "Amount currently owed" : "Starting balance"}</Label>
+                  <Input
+                    id="balance"
+                    type="number"
+                    step="0.01"
+                    value={balance}
+                    onChange={(e) => setBalance(e.target.value)}
+                  />
+                </div>
+              )}
+              {isLiability && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="credit-limit">Credit limit</Label>
+                    <Input
+                      id="credit-limit"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Optional"
+                      value={creditLimit}
+                      onChange={(e) => setCreditLimit(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="min-payment">Minimum payment</Label>
+                    <Input
+                      id="min-payment"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Optional"
+                      value={minimumPayment}
+                      onChange={(e) => setMinimumPayment(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="due-day">Payment due day</Label>
+                    <Input
+                      id="due-day"
+                      type="number"
+                      step="1"
+                      min="1"
+                      max="31"
+                      placeholder="e.g. 25"
+                      value={paymentDueDay}
+                      onChange={(e) => setPaymentDueDay(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="interest-rate">Interest rate %</Label>
+                    <Input
+                      id="interest-rate"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Optional"
+                      value={interestRate}
+                      onChange={(e) => setInterestRate(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
               <DialogFooter>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? "Creating..." : "Create"}
+                <Button type="submit" disabled={submitting || !name.trim()}>
+                  {submitting ? "Saving..." : editingAccount ? "Save changes" : "Create"}
                 </Button>
               </DialogFooter>
             </form>
@@ -128,32 +238,58 @@ export default function AccountsPage() {
         <p className="text-muted-foreground">No accounts yet.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {pagination.pageItems.map((account) => (
-            <Card key={account.id}>
-              <CardContent className="flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <AccountTypeIcon type={account.type} />
-                    <div>
-                      <p className="font-medium">{account.name}</p>
-                      <p className="text-sm text-muted-foreground">{ACCOUNT_TYPE_LABELS[account.type]}</p>
+          {pagination.pageItems.map((account) => {
+            const liability = isLiabilityAccountType(account.type);
+            return (
+              <Card key={account.id}>
+                <CardContent className="flex flex-col gap-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <AccountTypeIcon type={account.type} />
+                      <div>
+                        <p className="font-medium">{account.name}</p>
+                        <p className="text-sm text-muted-foreground">{ACCOUNT_TYPE_LABELS[account.type]}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center">
+                      <Button variant="ghost" size="sm" onClick={() => openEditDialog(account)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handleDelete(account.id)}>
+                        Delete
+                      </Button>
                     </div>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => handleDelete(account.id)}>
-                    Delete
-                  </Button>
-                </div>
-                <p
-                  className={cn(
-                    "text-2xl font-semibold tabular-nums",
-                    Number(account.balance) < 0 && "text-destructive"
-                  )}
-                >
-                  {formatCurrency(account.balance)}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
+                  <div>
+                    <p
+                      className={cn(
+                        "text-2xl font-semibold tabular-nums",
+                        (liability ? Number(account.balance) > 0 : Number(account.balance) < 0) && "text-destructive"
+                      )}
+                    >
+                      {formatCurrency(account.balance)}
+                      {liability && <span className="ml-1 text-sm font-normal text-muted-foreground">owed</span>}
+                    </p>
+                    {liability && (account.creditLimit || account.minimumPayment || account.paymentDueDay) && (
+                      <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
+                        {account.creditLimit && <span>{formatCurrency(account.creditLimit)} limit</span>}
+                        {account.minimumPayment && (
+                          <span>
+                            {formatCurrency(account.minimumPayment)} min payment
+                            {account.paymentDueDay ? ` · due on the ${account.paymentDueDay}${daySuffix(account.paymentDueDay)}` : ""}
+                          </span>
+                        )}
+                        {!account.minimumPayment && account.paymentDueDay && (
+                          <span>Due on the {account.paymentDueDay}{daySuffix(account.paymentDueDay)}</span>
+                        )}
+                        {account.interestRate && <span>{account.interestRate}% interest</span>}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -168,4 +304,11 @@ export default function AccountsPage() {
       />
     </div>
   );
+}
+
+function daySuffix(day: number): string {
+  if (day % 10 === 1 && day % 100 !== 11) return "st";
+  if (day % 10 === 2 && day % 100 !== 12) return "nd";
+  if (day % 10 === 3 && day % 100 !== 13) return "rd";
+  return "th";
 }

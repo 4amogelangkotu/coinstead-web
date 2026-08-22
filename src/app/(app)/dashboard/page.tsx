@@ -12,12 +12,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Amount } from "@/components/amount";
 import { TransactionTypeIcon } from "@/components/transaction-type-icon";
-import type { Account, Budget, MonthlySummary, TransactionPage } from "@/lib/types";
+import type { Account, Budget, MonthlySummary, NetWorth, TransactionPage } from "@/lib/types";
 
 export default function DashboardPage() {
   const formatCurrency = useFormatCurrency();
   const { user } = useAuth();
-  const [netWorth, setNetWorth] = useState<number | null>(null);
+  const [netWorth, setNetWorth] = useState<NetWorth | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [recent, setRecent] = useState<TransactionPage | null>(null);
@@ -26,14 +26,14 @@ export default function DashboardPage() {
 
   useEffect(() => {
     Promise.all([
-      api.get<{ netWorth: number }>("/reports/net-worth"),
+      api.get<NetWorth>("/reports/net-worth"),
       api.get<Account[]>("/accounts"),
       api.get<Budget[]>("/budgets"),
       api.get<TransactionPage>("/transactions?pageSize=5"),
       api.get<MonthlySummary[]>("/reports/monthly-summary"),
     ])
       .then(([netWorthRes, accountsRes, budgetsRes, transactionsRes, monthlyRes]) => {
-        setNetWorth(netWorthRes.netWorth);
+        setNetWorth(netWorthRes);
         setAccounts(accountsRes);
         setBudgets(budgetsRes);
         setRecent(transactionsRes);
@@ -59,7 +59,12 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold">{netWorth !== null ? formatCurrency(netWorth) : "-"}</p>
+            <p className="text-3xl font-semibold">{netWorth ? formatCurrency(netWorth.netWorth) : "-"}</p>
+            {netWorth && netWorth.totalLiabilities > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {formatCurrency(netWorth.totalAssets)} assets − {formatCurrency(netWorth.totalLiabilities)} owed
+              </p>
+            )}
             <Link href="/accounts" className="text-sm text-muted-foreground underline">
               {accounts.length} account{accounts.length === 1 ? "" : "s"}
             </Link>
