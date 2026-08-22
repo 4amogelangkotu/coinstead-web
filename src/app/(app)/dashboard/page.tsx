@@ -154,7 +154,7 @@ export default function DashboardPage() {
                   <p className="truncate font-medium">{t.description || "-"}</p>
                   <p className="text-sm text-muted-foreground">{formatDate(t.date)}</p>
                 </div>
-                <Amount value={t.amount} type={t.type} />
+                <Amount value={t.amount} type={t.type} transferDirection={t.transferDirection} />
               </div>
             ))}
             <Link href="/transactions" className="mt-2 text-sm text-muted-foreground underline">
