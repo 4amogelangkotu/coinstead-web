@@ -258,7 +258,7 @@ export default function CategoriesPage() {
             <CardTitle>Auto-categorization rules</CardTitle>
             <CardDescription>
               When a statement import sees a description containing a keyword below, it assigns that category directly —
-              ahead of the built-in guesses — so recurring merchants and codes (e.g. &quot;PayShop&quot;, &quot;SSD Other Chq
+              ahead of the built-in guesses — so recurring merchants and codes (e.g. &quot;PayShap&quot;, &quot;SSD Other Chq
               WDL&quot;) categorize themselves on future imports.
             </CardDescription>
           </div>
@@ -279,7 +279,7 @@ export default function CategoriesPage() {
               <Label htmlFor="rule-keyword">Keyword</Label>
               <Input
                 id="rule-keyword"
-                placeholder="e.g. PayShop"
+                placeholder="e.g. PayShap"
                 value={ruleKeyword}
                 onChange={(e) => setRuleKeyword(e.target.value)}
               />
