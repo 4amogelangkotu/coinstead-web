@@ -22,10 +22,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PaginationControls } from "@/components/pagination-controls";
+import { usePagination } from "@/hooks/use-pagination";
 
 export default function SavingsPage() {
   const formatCurrency = useFormatCurrency();
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
+  const pagination = usePagination(goals, 9);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -148,7 +151,7 @@ export default function SavingsPage() {
         <p className="text-muted-foreground">No savings goals yet.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {goals.map((goal) => (
+          {pagination.pageItems.map((goal) => (
             <Card key={goal.id}>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between text-base">
@@ -192,6 +195,16 @@ export default function SavingsPage() {
           ))}
         </div>
       )}
+
+      <PaginationControls
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.setPage}
+        onPageSizeChange={pagination.setPageSize}
+        pageSizeOptions={[9, 18, 36]}
+      />
     </div>
   );
 }

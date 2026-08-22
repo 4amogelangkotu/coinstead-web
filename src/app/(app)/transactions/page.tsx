@@ -21,6 +21,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PaginationControls } from "@/components/pagination-controls";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 
@@ -405,56 +406,19 @@ export default function TransactionsPage() {
         </Table>
       )}
 
-      {page && page.total > 0 && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
-            Showing {(pageNumber - 1) * page.pageSize + 1}
-            {"–"}
-            {Math.min(pageNumber * page.pageSize, page.total)} of {page.total}
-          </p>
-          <div className="flex items-center gap-3">
-            <Select
-              value={String(pageSize)}
-              onValueChange={(v) => {
-                if (!v) return;
-                setPageSize(Number(v));
-                setPageNumber(1);
-              }}
-            >
-              <SelectTrigger size="sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PAGE_SIZES.map((size) => (
-                  <SelectItem key={size} value={String(size)}>
-                    {size} / page
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                disabled={pageNumber <= 1}
-              >
-                Previous
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Page {pageNumber} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPageNumber((p) => Math.min(totalPages, p + 1))}
-                disabled={pageNumber >= totalPages}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </div>
+      {page && (
+        <PaginationControls
+          page={pageNumber}
+          totalPages={totalPages}
+          total={page.total}
+          pageSize={page.pageSize}
+          onPageChange={setPageNumber}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPageNumber(1);
+          }}
+          pageSizeOptions={PAGE_SIZES}
+        />
       )}
     </div>
   );

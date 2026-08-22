@@ -20,6 +20,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PaginationControls } from "@/components/pagination-controls";
+import { usePagination } from "@/hooks/use-pagination";
 
 const CATEGORY_TYPES: CategoryType[] = ["INCOME", "EXPENSE"];
 
@@ -30,9 +32,11 @@ export default function CategoriesPage() {
   const [name, setName] = useState("");
   const [type, setType] = useState<CategoryType>("EXPENSE");
   const [submitting, setSubmitting] = useState(false);
+  const categoryPagination = usePagination(categories, 10);
 
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [rulesLoading, setRulesLoading] = useState(true);
+  const rulePagination = usePagination(rules, 10);
   const [ruleKeyword, setRuleKeyword] = useState("");
   const [ruleCategoryId, setRuleCategoryId] = useState("");
   const [addingRule, setAddingRule] = useState(false);
@@ -160,7 +164,7 @@ export default function CategoriesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {categories.map((category) => (
+            {categoryPagination.pageItems.map((category) => (
               <TableRow key={category.id}>
                 <TableCell className="font-medium">{category.name}</TableCell>
                 <TableCell>
@@ -190,6 +194,15 @@ export default function CategoriesPage() {
           </TableBody>
         </Table>
       )}
+
+      <PaginationControls
+        page={categoryPagination.page}
+        totalPages={categoryPagination.totalPages}
+        total={categoryPagination.total}
+        pageSize={categoryPagination.pageSize}
+        onPageChange={categoryPagination.setPage}
+        onPageSizeChange={categoryPagination.setPageSize}
+      />
 
       <Card>
         <CardHeader>
@@ -245,7 +258,7 @@ export default function CategoriesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rules.map((rule) => (
+                {rulePagination.pageItems.map((rule) => (
                   <TableRow key={rule.id}>
                     <TableCell className="font-medium">{rule.keyword}</TableCell>
                     <TableCell>{rule.categoryName}</TableCell>
@@ -266,6 +279,15 @@ export default function CategoriesPage() {
               </TableBody>
             </Table>
           )}
+
+          <PaginationControls
+            page={rulePagination.page}
+            totalPages={rulePagination.totalPages}
+            total={rulePagination.total}
+            pageSize={rulePagination.pageSize}
+            onPageChange={rulePagination.setPage}
+            onPageSizeChange={rulePagination.setPageSize}
+          />
         </CardContent>
       </Card>
     </div>

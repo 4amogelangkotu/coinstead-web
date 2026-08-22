@@ -21,12 +21,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PaginationControls } from "@/components/pagination-controls";
+import { usePagination } from "@/hooks/use-pagination";
 
 const PERIODS: BudgetPeriod[] = ["WEEKLY", "MONTHLY", "YEARLY"];
 
 export default function BudgetsPage() {
   const formatCurrency = useFormatCurrency();
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const pagination = usePagination(budgets, 9);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -147,7 +150,7 @@ export default function BudgetsPage() {
         <p className="text-muted-foreground">No budgets yet.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {budgets.map((budget) => (
+          {pagination.pageItems.map((budget) => (
             <Card key={budget.id}>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between text-base">
@@ -177,6 +180,16 @@ export default function BudgetsPage() {
           ))}
         </div>
       )}
+
+      <PaginationControls
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.setPage}
+        onPageSizeChange={pagination.setPageSize}
+        pageSizeOptions={[9, 18, 36]}
+      />
     </div>
   );
 }
