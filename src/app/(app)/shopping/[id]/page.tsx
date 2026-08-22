@@ -1,0 +1,231 @@
+"use client";
+
+import { use, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { api, ApiClientError } from "@/lib/api-client";
+import { useFormatCurrency } from "@/hooks/use-format-currency";
+import { cn } from "@/lib/utils";
+import type { ShoppingList } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+
+export default function ShoppingListDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const formatCurrency = useFormatCurrency();
+
+  const [list, setList] = useState<ShoppingList | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  const [itemName, setItemName] = useState("");
+  const [itemPrice, setItemPrice] = useState("");
+  const [addingItem, setAddingItem] = useState(false);
+
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [renaming, setRenaming] = useState(false);
+
+  function loadList() {
+    return api.get<ShoppingList>(`/shopping-lists/${id}`).then(setList);
+  }
+
+  useEffect(() => {
+    loadList()
+      .catch((err) => {
+        if (err instanceof ApiClientError && err.status === 404) setNotFound(true);
+        else toast.error(err instanceof ApiClientError ? err.message : "Failed to load shopping list");
+      })
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  async function handleAddItem(e: FormEvent) {
+    e.preventDefault();
+    if (!itemName.trim()) return;
+    setAddingItem(true);
+    try {
+      const updated = await api.post<ShoppingList>(`/shopping-lists/${id}/items`, {
+        name: itemName.trim(),
+        estimatedPrice: itemPrice ? Number(itemPrice) : undefined,
+      });
+      setList(updated);
+      setItemName("");
+      setItemPrice("");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to add item");
+    } finally {
+      setAddingItem(false);
+    }
+  }
+
+  async function handleToggleChecked(itemId: string, checked: boolean) {
+    if (!list) return;
+    const previous = list;
+    setList({ ...list, items: list.items.map((i) => (i.id === itemId ? { ...i, checked } : i)) });
+    try {
+      const updated = await api.patch<ShoppingList>(`/shopping-lists/${id}/items/${itemId}`, { checked });
+      setList(updated);
+    } catch (err) {
+      setList(previous);
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to update item");
+    }
+  }
+
+  async function handleDeleteItem(itemId: string) {
+    try {
+      const updated = await api.delete<ShoppingList>(`/shopping-lists/${id}/items/${itemId}`);
+      setList(updated);
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete item");
+    }
+  }
+
+  async function handleClearChecked() {
+    try {
+      const updated = await api.post<ShoppingList>(`/shopping-lists/${id}/items/clear-checked`, {});
+      setList(updated);
+      toast.success("Checked items cleared");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to clear checked items");
+    }
+  }
+
+  async function handleRename(e: FormEvent) {
+    e.preventDefault();
+    if (!renameValue.trim()) return;
+    setRenaming(true);
+    try {
+      const updated = await api.patch<ShoppingList>(`/shopping-lists/${id}`, { name: renameValue.trim() });
+      setList(updated);
+      setRenameOpen(false);
+      toast.success("List renamed");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to rename list");
+    } finally {
+      setRenaming(false);
+    }
+  }
+
+  if (loading) return <p className="text-muted-foreground">Loading...</p>;
+
+  if (notFound || !list) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-muted-foreground">Shopping list not found.</p>
+        <Link href="/shopping" className="text-sm text-primary underline">
+          Back to shopping lists
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" render={<Link href="/shopping" aria-label="Back to shopping lists" />}>
+          <ArrowLeft />
+        </Button>
+        <h1 className="flex-1 truncate text-2xl font-semibold">{list.name}</h1>
+        <Dialog
+          open={renameOpen}
+          onOpenChange={(o) => {
+            setRenameOpen(o);
+            if (o) setRenameValue(list.name);
+          }}
+        >
+          <DialogTrigger render={<Button variant="ghost" size="icon" aria-label="Rename list" />}>
+            <Pencil />
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Rename list</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleRename} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="rename-value">Name</Label>
+                <Input id="rename-value" required autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={renaming || !renameValue.trim()}>
+                  {renaming ? "Saving..." : "Save"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <form onSubmit={handleAddItem} className="flex gap-2">
+        <Input
+          placeholder="Add an item..."
+          value={itemName}
+          onChange={(e) => setItemName(e.target.value)}
+          className="flex-1"
+          autoFocus
+        />
+        <Input
+          type="number"
+          step="0.01"
+          min="0"
+          placeholder="Price"
+          value={itemPrice}
+          onChange={(e) => setItemPrice(e.target.value)}
+          className="w-24"
+        />
+        <Button type="submit" disabled={addingItem || !itemName.trim()}>
+          Add
+        </Button>
+      </form>
+
+      {list.items.length === 0 ? (
+        <p className="py-8 text-center text-muted-foreground">No items yet. Add your first one above.</p>
+      ) : (
+        <ul className="flex flex-col divide-y rounded-lg border">
+          {list.items.map((item) => (
+            <li key={item.id} className="flex items-center gap-3 px-3 py-3">
+              <Checkbox
+                checked={item.checked}
+                onCheckedChange={(checked) => handleToggleChecked(item.id, checked === true)}
+                className="size-5"
+              />
+              <span
+                className={cn("flex-1 truncate", item.checked && "text-muted-foreground line-through")}
+              >
+                {item.name}
+              </span>
+              {item.estimatedPrice != null && (
+                <span className={cn("tabular-nums", item.checked && "text-muted-foreground")}>
+                  {formatCurrency(item.estimatedPrice)}
+                </span>
+              )}
+              <Button variant="ghost" size="icon" aria-label="Delete item" onClick={() => handleDeleteItem(item.id)}>
+                <Trash2 className="size-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex items-center justify-between border-t pt-4">
+        <Button variant="outline" size="sm" disabled={list.checkedCount === 0} onClick={handleClearChecked}>
+          Clear checked ({list.checkedCount})
+        </Button>
+        <p className="text-sm font-medium">
+          {list.itemCount} item{list.itemCount === 1 ? "" : "s"} · {formatCurrency(list.estimatedTotal)} estimated
+        </p>
+      </div>
+    </div>
+  );
+}
