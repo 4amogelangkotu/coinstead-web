@@ -20,12 +20,15 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AccountTypeIcon, ACCOUNT_TYPE_LABELS } from "@/components/account-type-icon";
+import { PaginationControls } from "@/components/pagination-controls";
+import { usePagination } from "@/hooks/use-pagination";
 
 const ACCOUNT_TYPES: AccountType[] = ["CHECKING", "SAVINGS", "CREDIT_CARD", "CASH", "INVESTMENT"];
 
 export default function AccountsPage() {
   const formatCurrency = useFormatCurrency();
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const pagination = usePagination(accounts, 9);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -125,7 +128,7 @@ export default function AccountsPage() {
         <p className="text-muted-foreground">No accounts yet.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {accounts.map((account) => (
+          {pagination.pageItems.map((account) => (
             <Card key={account.id}>
               <CardContent className="flex flex-col gap-4">
                 <div className="flex items-start justify-between gap-2">
@@ -153,6 +156,16 @@ export default function AccountsPage() {
           ))}
         </div>
       )}
+
+      <PaginationControls
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.setPage}
+        onPageSizeChange={pagination.setPageSize}
+        pageSizeOptions={[9, 18, 36]}
+      />
     </div>
   );
 }

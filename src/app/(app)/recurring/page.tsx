@@ -20,12 +20,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PaginationControls } from "@/components/pagination-controls";
+import { usePagination } from "@/hooks/use-pagination";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
 const FREQUENCIES: RecurringFrequency[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
 
 export default function RecurringPage() {
   const [items, setItems] = useState<RecurringTransaction[]>([]);
+  const pagination = usePagination(items, 10);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -244,7 +247,7 @@ export default function RecurringPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {items.map((r) => (
+            {pagination.pageItems.map((r) => (
               <TableRow key={r.id}>
                 <TableCell>{r.description || "-"}</TableCell>
                 <TableCell>{accountName(r.accountId)}</TableCell>
@@ -273,6 +276,15 @@ export default function RecurringPage() {
           </TableBody>
         </Table>
       )}
+
+      <PaginationControls
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.setPage}
+        onPageSizeChange={pagination.setPageSize}
+      />
     </div>
   );
 }
