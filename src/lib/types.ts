@@ -1,7 +1,7 @@
 export type AccountType = "CHECKING" | "SAVINGS" | "CREDIT_CARD" | "CASH" | "INVESTMENT";
 export type CategoryType = "INCOME" | "EXPENSE";
 export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
-export type BudgetPeriod = "WEEKLY" | "MONTHLY" | "YEARLY";
+export type BudgetPeriod = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY" | "CUSTOM";
 export type RecurringFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 
 export type CurrencyCode = "ZAR" | "USD" | "EUR" | "GBP" | "AUD" | "CAD" | "NGN" | "KES" | "INR" | "JPY";
@@ -73,6 +73,7 @@ export interface Budget {
   amount: string;
   period: BudgetPeriod;
   startDate: string;
+  endDate: string | null;
   currentPeriod: { start: string; end: string };
   spent: number;
   remaining: number;

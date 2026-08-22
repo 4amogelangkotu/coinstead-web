@@ -11,33 +11,47 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaginationControls } from "@/components/pagination-controls";
 import { usePagination } from "@/hooks/use-pagination";
 
-const PERIODS: BudgetPeriod[] = ["WEEKLY", "MONTHLY", "YEARLY"];
+const PERIODS: BudgetPeriod[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY", "CUSTOM"];
+
+const PERIOD_LABELS: Record<BudgetPeriod, string> = {
+  DAILY: "Daily",
+  WEEKLY: "Weekly",
+  MONTHLY: "Monthly",
+  YEARLY: "Yearly",
+  CUSTOM: "Custom (event / date range)",
+};
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export default function BudgetsPage() {
   const formatCurrency = useFormatCurrency();
   const [budgets, setBudgets] = useState<Budget[]>([]);
-  const pagination = usePagination(budgets, 9);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
 
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
   const [period, setPeriod] = useState<BudgetPeriod>("MONTHLY");
+  const [customStart, setCustomStart] = useState(today());
+  const [customEnd, setCustomEnd] = useState(today());
+
+  const expenseCategories = categories.filter((c) => c.type === "EXPENSE");
+  const sortedBudgets = [...budgets].sort((a, b) => b.percentUsed - a.percentUsed);
+  const pagination = usePagination(sortedBudgets, 9);
+
+  const totalBudgeted = budgets.reduce((sum, b) => sum + Number(b.amount), 0);
+  const totalSpent = budgets.reduce((sum, b) => sum + b.spent, 0);
 
   function categoryName(id: string) {
     return categories.find((c) => c.id === id)?.name ?? "Category";
@@ -53,17 +67,51 @@ export default function BudgetsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  async function handleCreate(e: FormEvent) {
+  function openCreateDialog() {
+    setEditingBudget(null);
+    setCategoryId("");
+    setAmount("");
+    setPeriod("MONTHLY");
+    setCustomStart(today());
+    setCustomEnd(today());
+    setOpen(true);
+  }
+
+  function openEditDialog(budget: Budget) {
+    setEditingBudget(budget);
+    setCategoryId(budget.categoryId);
+    setAmount(budget.amount);
+    setPeriod(budget.period);
+    setCustomStart(budget.startDate.slice(0, 10));
+    setCustomEnd(budget.endDate ? budget.endDate.slice(0, 10) : today());
+    setOpen(true);
+  }
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.post("/budgets", { categoryId, amount: Number(amount), period });
-      setAmount("");
+      if (editingBudget) {
+        await api.patch(`/budgets/${editingBudget.id}`, {
+          amount: Number(amount),
+          period,
+          endDate: period === "CUSTOM" ? new Date(`${customEnd}T23:59:59.999`).toISOString() : undefined,
+        });
+        toast.success("Budget updated");
+      } else {
+        await api.post("/budgets", {
+          categoryId,
+          amount: Number(amount),
+          period,
+          startDate: period === "CUSTOM" ? new Date(`${customStart}T00:00:00.000`).toISOString() : undefined,
+          endDate: period === "CUSTOM" ? new Date(`${customEnd}T23:59:59.999`).toISOString() : undefined,
+        });
+        toast.success("Budget created");
+      }
       setOpen(false);
       await loadBudgets();
-      toast.success("Budget created");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to create budget");
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to save budget");
     } finally {
       setSubmitting(false);
     }
@@ -79,33 +127,51 @@ export default function BudgetsPage() {
     }
   }
 
+  const isCustom = period === "CUSTOM";
+  const canSubmit = editingBudget ? !!amount && (!isCustom || !!customEnd) : !!categoryId && !!amount && (!isCustom || (!!customStart && !!customEnd));
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Budgets</h1>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button disabled={categories.length === 0} />}>New budget</DialogTrigger>
+        <Button disabled={expenseCategories.length === 0} onClick={openCreateDialog}>
+          New budget
+        </Button>
+        <Dialog
+          open={open}
+          onOpenChange={(o) => {
+            setOpen(o);
+            if (!o) setEditingBudget(null);
+          }}
+        >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>New budget</DialogTitle>
+              <DialogTitle>{editingBudget ? "Edit budget" : "New budget"}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label>Category</Label>
-                <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")} required>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category">
-                      {(value: string | null) => (value ? categoryName(value) : "Select category")}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {editingBudget ? (
+                  <p className="text-sm text-muted-foreground">
+                    {editingBudget.category?.name ?? categoryName(editingBudget.categoryId)} (can&apos;t be changed —
+                    delete and recreate to use a different category)
+                  </p>
+                ) : (
+                  <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")} required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category">
+                        {(value: string | null) => (value ? categoryName(value) : "Select category")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {expenseCategories.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="amount">Amount</Label>
@@ -128,21 +194,78 @@ export default function BudgetsPage() {
                   <SelectContent>
                     {PERIODS.map((p) => (
                       <SelectItem key={p} value={p}>
-                        {p}
+                        {PERIOD_LABELS[p]}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {isCustom && (
+                  <p className="text-xs text-muted-foreground">
+                    A one-off budget for a specific date range — a weekend trip, a birthday, an event — instead of a
+                    recurring cycle.
+                  </p>
+                )}
               </div>
+              {isCustom && (
+                <div className="flex gap-3">
+                  <div className="flex flex-1 flex-col gap-2">
+                    <Label htmlFor="custom-start">Start date</Label>
+                    <Input
+                      id="custom-start"
+                      type="date"
+                      required
+                      disabled={!!editingBudget}
+                      value={customStart}
+                      onChange={(e) => setCustomStart(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col gap-2">
+                    <Label htmlFor="custom-end">End date</Label>
+                    <Input
+                      id="custom-end"
+                      type="date"
+                      required
+                      min={customStart}
+                      value={customEnd}
+                      onChange={(e) => setCustomEnd(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
               <DialogFooter>
-                <Button type="submit" disabled={submitting || !categoryId}>
-                  {submitting ? "Creating..." : "Create"}
+                <Button type="submit" disabled={submitting || !canSubmit}>
+                  {submitting ? "Saving..." : editingBudget ? "Save changes" : "Create"}
                 </Button>
               </DialogFooter>
             </form>
           </DialogContent>
         </Dialog>
       </div>
+
+      {!loading && budgets.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Totals</CardTitle>
+            <CardDescription>Across all {budgets.length} budget{budgets.length === 1 ? "" : "s"}, each in its own current period.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div>
+              <p className="text-sm text-muted-foreground">Budgeted</p>
+              <p className="text-xl font-semibold">{formatCurrency(totalBudgeted)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Spent</p>
+              <p className="text-xl font-semibold text-destructive">{formatCurrency(totalSpent)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Remaining</p>
+              <p className={cn("text-xl font-semibold", totalBudgeted - totalSpent < 0 ? "text-destructive" : "text-primary")}>
+                {formatCurrency(totalBudgeted - totalSpent)}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {loading ? (
         <p className="text-muted-foreground">Loading...</p>
@@ -155,9 +278,14 @@ export default function BudgetsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between text-base">
                   <span>{budget.category?.name ?? categoryName(budget.categoryId)}</span>
-                  <Button variant="ghost" size="sm" onClick={() => handleDelete(budget.id)}>
-                    Delete
-                  </Button>
+                  <div className="flex items-center">
+                    <Button variant="ghost" size="sm" onClick={() => openEditDialog(budget)}>
+                      Edit
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleDelete(budget.id)}>
+                      Delete
+                    </Button>
+                  </div>
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
@@ -170,14 +298,18 @@ export default function BudgetsPage() {
                   <span>{formatCurrency(budget.amount)} budget</span>
                 </div>
                 <p className={cn("text-sm", budget.remaining < 0 ? "text-destructive" : "text-muted-foreground")}>
-                  {budget.period.charAt(0) + budget.period.slice(1).toLowerCase()} ·{" "}
+                  {budget.period === "CUSTOM" ? "Custom" : PERIOD_LABELS[budget.period]} ·{" "}
                   {budget.remaining >= 0
                     ? `${formatCurrency(budget.remaining)} remaining`
                     : `${formatCurrency(Math.abs(budget.remaining))} over budget`}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {formatDate(budget.currentPeriod.start)} –{" "}
-                  {formatDate(new Date(new Date(budget.currentPeriod.end).getTime() - 86400000).toISOString())}
+                  {formatDate(
+                    budget.period === "CUSTOM"
+                      ? budget.currentPeriod.end
+                      : new Date(new Date(budget.currentPeriod.end).getTime() - 86400000).toISOString()
+                  )}
                 </p>
               </CardContent>
             </Card>
