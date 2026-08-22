@@ -35,6 +35,14 @@ export interface Category {
   createdAt: string;
 }
 
+export interface CategoryRule {
+  id: string;
+  keyword: string;
+  categoryId: string;
+  categoryName: string;
+  createdAt: string;
+}
+
 export interface Transaction {
   id: string;
   accountId: string;

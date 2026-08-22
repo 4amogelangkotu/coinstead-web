@@ -3,11 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import type { Category, CategoryType } from "@/lib/types";
+import type { Category, CategoryRule, CategoryType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import {
@@ -30,12 +31,27 @@ export default function CategoriesPage() {
   const [type, setType] = useState<CategoryType>("EXPENSE");
   const [submitting, setSubmitting] = useState(false);
 
+  const [rules, setRules] = useState<CategoryRule[]>([]);
+  const [rulesLoading, setRulesLoading] = useState(true);
+  const [ruleKeyword, setRuleKeyword] = useState("");
+  const [ruleCategoryId, setRuleCategoryId] = useState("");
+  const [addingRule, setAddingRule] = useState(false);
+
+  function categoryName(id: string) {
+    return categories.find((c) => c.id === id)?.name ?? "Category";
+  }
+
   function loadCategories() {
     return api.get<Category[]>("/categories").then(setCategories);
   }
 
+  function loadRules() {
+    return api.get<CategoryRule[]>("/category-rules").then(setRules);
+  }
+
   useEffect(() => {
     loadCategories().finally(() => setLoading(false));
+    loadRules().finally(() => setRulesLoading(false));
   }, []);
 
   async function handleCreate(e: FormEvent) {
@@ -62,6 +78,33 @@ export default function CategoriesPage() {
       toast.success("Category deleted");
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to delete category");
+    }
+  }
+
+  async function handleAddRule(e: FormEvent) {
+    e.preventDefault();
+    if (!ruleKeyword.trim() || !ruleCategoryId) return;
+    setAddingRule(true);
+    try {
+      await api.post("/category-rules", { keyword: ruleKeyword.trim(), categoryId: ruleCategoryId });
+      setRuleKeyword("");
+      setRuleCategoryId("");
+      await loadRules();
+      toast.success("Rule added");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to add rule");
+    } finally {
+      setAddingRule(false);
+    }
+  }
+
+  async function handleDeleteRule(id: string) {
+    try {
+      await api.delete(`/category-rules/${id}`);
+      await loadRules();
+      toast.success("Rule deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete rule");
     }
   }
 
@@ -147,6 +190,84 @@ export default function CategoriesPage() {
           </TableBody>
         </Table>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Auto-categorization rules</CardTitle>
+          <CardDescription>
+            When a statement import sees a description containing a keyword below, it assigns that category directly —
+            ahead of the built-in guesses — so recurring merchants and codes (e.g. &quot;PayShop&quot;, &quot;SSD Other Chq
+            WDL&quot;) categorize themselves on future imports.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <form onSubmit={handleAddRule} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex flex-1 flex-col gap-2">
+              <Label htmlFor="rule-keyword">Keyword</Label>
+              <Input
+                id="rule-keyword"
+                placeholder="e.g. PayShop"
+                value={ruleKeyword}
+                onChange={(e) => setRuleKeyword(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-1 flex-col gap-2">
+              <Label>Category</Label>
+              <Select value={ruleCategoryId} onValueChange={(v) => setRuleCategoryId(v ?? "")} required>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select category">
+                    {(value: string | null) => (value ? categoryName(value) : "Select category")}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button type="submit" disabled={addingRule || !ruleKeyword.trim() || !ruleCategoryId}>
+              {addingRule ? "Adding..." : "Add rule"}
+            </Button>
+          </form>
+
+          {rulesLoading ? (
+            <p className="text-sm text-muted-foreground">Loading...</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Keyword</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="w-0" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rules.map((rule) => (
+                  <TableRow key={rule.id}>
+                    <TableCell className="font-medium">{rule.keyword}</TableCell>
+                    <TableCell>{rule.categoryName}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="sm" onClick={() => handleDeleteRule(rule.id)}>
+                        Delete
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {rules.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center text-muted-foreground">
+                      No rules yet.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
