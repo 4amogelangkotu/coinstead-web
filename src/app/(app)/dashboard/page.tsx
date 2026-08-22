@@ -5,8 +5,9 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowDownLeft, ArrowUpRight, PiggyBank, Wallet } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api-client";
-import { formatDate, budgetIndicatorClass } from "@/lib/format";
+import { formatDate, budgetIndicatorClass, financialMonthKey } from "@/lib/format";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
+import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Amount } from "@/components/amount";
@@ -15,6 +16,7 @@ import type { Account, Budget, MonthlySummary, TransactionPage } from "@/lib/typ
 
 export default function DashboardPage() {
   const formatCurrency = useFormatCurrency();
+  const { user } = useAuth();
   const [netWorth, setNetWorth] = useState<number | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
@@ -35,12 +37,12 @@ export default function DashboardPage() {
         setAccounts(accountsRes);
         setBudgets(budgetsRes);
         setRecent(transactionsRes);
-        const currentMonthKey = new Date().toISOString().slice(0, 7);
+        const currentMonthKey = financialMonthKey(new Date(), user?.budgetCycleStartDay ?? 1);
         setThisMonth(monthlyRes.find((m) => m.month === currentMonthKey) ?? null);
       })
       .catch((err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load dashboard"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [user?.budgetCycleStartDay]);
 
   if (loading) return <p className="text-muted-foreground">Loading...</p>;
 

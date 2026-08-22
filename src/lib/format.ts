@@ -34,6 +34,16 @@ export function formatDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+// Mirrors the API's financialMonthKey (src/utils/financialMonth.ts): a
+// "financial month" runs from cycleStartDay of one calendar month to
+// cycleStartDay-1 of the next. cycleStartDay 1 (the default) is a no-op and
+// matches the calendar month exactly.
+export function financialMonthKey(date: Date, cycleStartDay: number): string {
+  const d = new Date(date);
+  if (d.getDate() < cycleStartDay) d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 export function budgetIndicatorClass(percentUsed: number): string {
   if (percentUsed >= 100) return "bg-destructive";
   if (percentUsed >= 80) return "bg-amber-500 dark:bg-amber-400";

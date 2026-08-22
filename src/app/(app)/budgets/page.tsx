@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
-import { budgetIndicatorClass } from "@/lib/format";
+import { budgetIndicatorClass, formatDate } from "@/lib/format";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { Budget, BudgetPeriod, Category } from "@/lib/types";
@@ -174,6 +174,10 @@ export default function BudgetsPage() {
                   {budget.remaining >= 0
                     ? `${formatCurrency(budget.remaining)} remaining`
                     : `${formatCurrency(Math.abs(budget.remaining))} over budget`}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatDate(budget.currentPeriod.start)} –{" "}
+                  {formatDate(new Date(new Date(budget.currentPeriod.end).getTime() - 86400000).toISOString())}
                 </p>
               </CardContent>
             </Card>
