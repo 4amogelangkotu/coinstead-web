@@ -1,4 +1,4 @@
-export type AccountType = "CHECKING" | "SAVINGS" | "CREDIT_CARD" | "CASH" | "INVESTMENT";
+export type AccountType = "CHECKING" | "SAVINGS" | "CREDIT_CARD" | "CASH" | "INVESTMENT" | "CREDIT_ACCOUNT";
 export type CategoryType = "INCOME" | "EXPENSE";
 export type TransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
 export type BudgetPeriod = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY" | "CUSTOM";
@@ -25,8 +25,18 @@ export interface Account {
   name: string;
   type: AccountType;
   balance: string;
+  creditLimit: string | null;
+  minimumPayment: string | null;
+  paymentDueDay: number | null;
+  interestRate: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface NetWorth {
+  netWorth: number;
+  totalAssets: number;
+  totalLiabilities: number;
 }
 
 export interface Category {
