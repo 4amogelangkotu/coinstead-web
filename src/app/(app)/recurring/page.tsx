@@ -22,13 +22,14 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaginationControls } from "@/components/pagination-controls";
 import { usePagination } from "@/hooks/use-pagination";
+import { SortableTableHead } from "@/components/sortable-table-head";
+import { useSort } from "@/hooks/use-sort";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
 const FREQUENCIES: RecurringFrequency[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
 
 export default function RecurringPage() {
   const [items, setItems] = useState<RecurringTransaction[]>([]);
-  const pagination = usePagination(items, 10);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,28 @@ export default function RecurringPage() {
     if (!id) return "Uncategorized";
     return categories.find((c) => c.id === id)?.name ?? "Uncategorized";
   }
+
+  function recurringSortValue(r: RecurringTransaction, key: string): string | number | null {
+    switch (key) {
+      case "description":
+        return (r.description ?? "").toLowerCase();
+      case "account":
+        return accountName(r.accountId).toLowerCase();
+      case "type":
+        return r.type;
+      case "amount":
+        return Number(r.amount);
+      case "frequency":
+        return r.frequency;
+      case "nextRunDate":
+        return new Date(r.nextRunDate).getTime();
+      default:
+        return null;
+    }
+  }
+
+  const sort = useSort(items, recurringSortValue);
+  const pagination = usePagination(sort.sortedItems, 10);
 
   function loadRecurring() {
     return api.get<RecurringTransaction[]>("/recurring-transactions").then(setItems);
@@ -237,12 +260,31 @@ export default function RecurringPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Description</TableHead>
-              <TableHead>Account</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead>Frequency</TableHead>
-              <TableHead>Next run</TableHead>
+              <SortableTableHead sortKey="description" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                Description
+              </SortableTableHead>
+              <SortableTableHead sortKey="account" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                Account
+              </SortableTableHead>
+              <SortableTableHead sortKey="type" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                Type
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="amount"
+                activeKey={sort.sortKey}
+                direction={sort.direction}
+                onSort={sort.toggleSort}
+                className="text-right"
+                align="right"
+              >
+                Amount
+              </SortableTableHead>
+              <SortableTableHead sortKey="frequency" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                Frequency
+              </SortableTableHead>
+              <SortableTableHead sortKey="nextRunDate" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                Next run
+              </SortableTableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>
