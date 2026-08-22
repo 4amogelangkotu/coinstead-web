@@ -107,6 +107,25 @@ export interface RecurringTransaction {
   active: boolean;
 }
 
+export interface ShoppingListItem {
+  id: string;
+  name: string;
+  estimatedPrice: number | null;
+  checked: boolean;
+  createdAt: string;
+}
+
+export interface ShoppingList {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  items: ShoppingListItem[];
+  itemCount: number;
+  checkedCount: number;
+  estimatedTotal: number;
+}
+
 export interface SpendByCategory {
   categoryId: string | null;
   categoryName: string;
