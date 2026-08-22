@@ -11,6 +11,7 @@ export interface User {
   email: string;
   name: string;
   currency?: CurrencyCode;
+  budgetCycleStartDay?: number;
   createdAt?: string;
 }
 

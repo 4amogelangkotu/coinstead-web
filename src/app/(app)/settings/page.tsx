@@ -18,10 +18,20 @@ const THEME_OPTIONS = [
   { value: "system", label: "System", icon: Laptop },
 ];
 
+const CYCLE_START_DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
+
+function ordinalSuffix(day: number): string {
+  if (day % 10 === 1 && day % 100 !== 11) return "st";
+  if (day % 10 === 2 && day % 100 !== 12) return "nd";
+  if (day % 10 === 3 && day % 100 !== 13) return "rd";
+  return "th";
+}
+
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { user, updateUser } = useAuth();
   const [savingCurrency, setSavingCurrency] = useState(false);
+  const [savingCycleStart, setSavingCycleStart] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   async function handleCurrencyChange(currency: string | null) {
@@ -35,6 +45,20 @@ export default function SettingsPage() {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to update currency");
     } finally {
       setSavingCurrency(false);
+    }
+  }
+
+  async function handleCycleStartChange(day: string | null) {
+    if (!day) return;
+    setSavingCycleStart(true);
+    try {
+      const updated = await api.patch<User>("/users/me", { budgetCycleStartDay: Number(day) });
+      updateUser(updated);
+      toast.success("Financial month updated");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to update financial month");
+    } finally {
+      setSavingCycleStart(false);
     }
   }
 
@@ -102,6 +126,34 @@ export default function SettingsPage() {
               {CURRENCIES.map((c) => (
                 <SelectItem key={c.code} value={c.code}>
                   {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card className="max-w-lg">
+        <CardHeader>
+          <CardTitle>Financial month</CardTitle>
+          <CardDescription>
+            Choose the day your monthly budgets and &quot;this month&quot; figures reset on — useful if it doesn&apos;t
+            line up with the calendar month, e.g. because you&apos;re paid on the 25th.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select
+            value={String(user?.budgetCycleStartDay ?? 1)}
+            onValueChange={handleCycleStartChange}
+            disabled={savingCycleStart}
+          >
+            <SelectTrigger className="w-full sm:w-72">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CYCLE_START_DAYS.map((day) => (
+                <SelectItem key={day} value={String(day)}>
+                  {day === 1 ? "1st of the month (calendar month)" : `${day}${ordinalSuffix(day)} of the month`}
                 </SelectItem>
               ))}
             </SelectContent>
