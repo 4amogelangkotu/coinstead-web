@@ -22,8 +22,32 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaginationControls } from "@/components/pagination-controls";
 import { usePagination } from "@/hooks/use-pagination";
+import { SortableTableHead } from "@/components/sortable-table-head";
+import { useSort } from "@/hooks/use-sort";
 
 const CATEGORY_TYPES: CategoryType[] = ["INCOME", "EXPENSE"];
+
+function categorySortValue(category: Category, key: string): string | number | null {
+  switch (key) {
+    case "name":
+      return category.name.toLowerCase();
+    case "type":
+      return category.type;
+    default:
+      return null;
+  }
+}
+
+function ruleSortValue(rule: CategoryRule, key: string): string | number | null {
+  switch (key) {
+    case "keyword":
+      return rule.keyword.toLowerCase();
+    case "category":
+      return rule.categoryName.toLowerCase();
+    default:
+      return null;
+  }
+}
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -32,11 +56,13 @@ export default function CategoriesPage() {
   const [name, setName] = useState("");
   const [type, setType] = useState<CategoryType>("EXPENSE");
   const [submitting, setSubmitting] = useState(false);
-  const categoryPagination = usePagination(categories, 10);
+  const categorySort = useSort(categories, categorySortValue);
+  const categoryPagination = usePagination(categorySort.sortedItems, 10);
 
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [rulesLoading, setRulesLoading] = useState(true);
-  const rulePagination = usePagination(rules, 10);
+  const ruleSort = useSort(rules, ruleSortValue);
+  const rulePagination = usePagination(ruleSort.sortedItems, 10);
   const [ruleKeyword, setRuleKeyword] = useState("");
   const [ruleCategoryId, setRuleCategoryId] = useState("");
   const [addingRule, setAddingRule] = useState(false);
@@ -158,8 +184,12 @@ export default function CategoriesPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Type</TableHead>
+              <SortableTableHead sortKey="name" activeKey={categorySort.sortKey} direction={categorySort.direction} onSort={categorySort.toggleSort}>
+                Name
+              </SortableTableHead>
+              <SortableTableHead sortKey="type" activeKey={categorySort.sortKey} direction={categorySort.direction} onSort={categorySort.toggleSort}>
+                Type
+              </SortableTableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>
@@ -252,8 +282,12 @@ export default function CategoriesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Keyword</TableHead>
-                  <TableHead>Category</TableHead>
+                  <SortableTableHead sortKey="keyword" activeKey={ruleSort.sortKey} direction={ruleSort.direction} onSort={ruleSort.toggleSort}>
+                    Keyword
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="category" activeKey={ruleSort.sortKey} direction={ruleSort.direction} onSort={ruleSort.toggleSort}>
+                    Category
+                  </SortableTableHead>
                   <TableHead className="w-0" />
                 </TableRow>
               </TableHeader>

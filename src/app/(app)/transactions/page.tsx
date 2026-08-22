@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaginationControls } from "@/components/pagination-controls";
+import { SortableTableHead, type SortDirection } from "@/components/sortable-table-head";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 
@@ -45,6 +46,19 @@ export default function TransactionsPage() {
   const [filterType, setFilterType] = useState<TransactionType | "">("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+
+  const [sortBy, setSortBy] = useState<string | null>(null);
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
+
+  function toggleSort(key: string) {
+    if (sortBy === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(key);
+      setSortDir("asc");
+    }
+    setPageNumber(1);
+  }
 
   const hasActiveFilters =
     !!searchInput || !!filterAccountId || !!filterCategoryId || !!filterType || !!dateFrom || !!dateTo;
@@ -74,6 +88,10 @@ export default function TransactionsPage() {
     if (debouncedSearch) params.set("search", debouncedSearch);
     if (dateFrom) params.set("from", new Date(`${dateFrom}T00:00:00.000`).toISOString());
     if (dateTo) params.set("to", new Date(`${dateTo}T23:59:59.999`).toISOString());
+    if (sortBy) {
+      params.set("sortBy", sortBy);
+      params.set("sortDir", sortDir);
+    }
     return api.get<TransactionPage>(`/transactions?${params.toString()}`).then(setPage);
   }
 
@@ -107,7 +125,7 @@ export default function TransactionsPage() {
       .catch((err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load transactions"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageNumber, pageSize, debouncedSearch, filterAccountId, filterCategoryId, filterType, dateFrom, dateTo]);
+  }, [pageNumber, pageSize, debouncedSearch, filterAccountId, filterCategoryId, filterType, dateFrom, dateTo, sortBy, sortDir]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -347,12 +365,31 @@ export default function TransactionsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead>Account</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
+              <SortableTableHead sortKey="date" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                Date
+              </SortableTableHead>
+              <SortableTableHead sortKey="description" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                Description
+              </SortableTableHead>
+              <SortableTableHead sortKey="account" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                Account
+              </SortableTableHead>
+              <SortableTableHead sortKey="category" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                Category
+              </SortableTableHead>
+              <SortableTableHead sortKey="type" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                Type
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="amount"
+                activeKey={sortBy}
+                direction={sortDir}
+                onSort={toggleSort}
+                className="text-right"
+                align="right"
+              >
+                Amount
+              </SortableTableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>
