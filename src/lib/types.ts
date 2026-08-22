@@ -43,6 +43,8 @@ export interface CategoryRule {
   createdAt: string;
 }
 
+export type TransferDirection = "IN" | "OUT";
+
 export interface Transaction {
   id: string;
   accountId: string;
@@ -52,6 +54,8 @@ export interface Transaction {
   description: string | null;
   date: string;
   createdAt: string;
+  transferGroupId?: string | null;
+  transferDirection?: TransferDirection | null;
 }
 
 export interface TransactionPage {

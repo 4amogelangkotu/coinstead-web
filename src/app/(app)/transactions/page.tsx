@@ -25,6 +25,7 @@ import { PaginationControls } from "@/components/pagination-controls";
 import { SortableTableHead, type SortDirection } from "@/components/sortable-table-head";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
+const CREATABLE_TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
 
 const PAGE_SIZES = [25, 50, 100];
 
@@ -68,6 +69,13 @@ export default function TransactionsPage() {
   const [type, setType] = useState<TransactionType>("EXPENSE");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferSubmitting, setTransferSubmitting] = useState(false);
+  const [fromAccountId, setFromAccountId] = useState("");
+  const [toAccountId, setToAccountId] = useState("");
+  const [transferAmount, setTransferAmount] = useState("");
+  const [transferDescription, setTransferDescription] = useState("");
 
   function accountName(id: string) {
     return accounts.find((a) => a.id === id)?.name ?? "-";
@@ -151,6 +159,35 @@ export default function TransactionsPage() {
     }
   }
 
+  async function handleTransfer(e: FormEvent) {
+    e.preventDefault();
+    if (fromAccountId === toAccountId) {
+      toast.error("Choose two different accounts");
+      return;
+    }
+    setTransferSubmitting(true);
+    try {
+      await api.post("/transactions/transfer", {
+        fromAccountId,
+        toAccountId,
+        amount: Number(transferAmount),
+        description: transferDescription || undefined,
+      });
+      setFromAccountId("");
+      setToAccountId("");
+      setTransferAmount("");
+      setTransferDescription("");
+      setTransferOpen(false);
+      if (pageNumber === 1) await loadTransactions(1, pageSize);
+      else setPageNumber(1);
+      toast.success("Transfer complete");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to transfer");
+    } finally {
+      setTransferSubmitting(false);
+    }
+  }
+
   async function handleCategoryChange(t: Transaction, newCategoryId: string | null) {
     if (newCategoryId === t.categoryId) return;
     setPage((prev) =>
@@ -186,7 +223,78 @@ export default function TransactionsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Transactions</h1>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+            <DialogTrigger render={<Button variant="outline" disabled={accounts.length < 2} />}>Transfer</DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Transfer between accounts</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleTransfer} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <Label>From account</Label>
+                  <Select value={fromAccountId} onValueChange={(v) => setFromAccountId(v ?? "")} required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select account">
+                        {(value: string | null) => (value ? accountName(value) : "Select account")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((a) => (
+                        <SelectItem key={a.id} value={a.id} disabled={a.id === toAccountId}>
+                          {a.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>To account</Label>
+                  <Select value={toAccountId} onValueChange={(v) => setToAccountId(v ?? "")} required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select account">
+                        {(value: string | null) => (value ? accountName(value) : "Select account")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((a) => (
+                        <SelectItem key={a.id} value={a.id} disabled={a.id === fromAccountId}>
+                          {a.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="transfer-amount">Amount</Label>
+                  <Input
+                    id="transfer-amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={transferAmount}
+                    onChange={(e) => setTransferAmount(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="transfer-description">Description</Label>
+                  <Input
+                    id="transfer-description"
+                    placeholder="Optional"
+                    value={transferDescription}
+                    onChange={(e) => setTransferDescription(e.target.value)}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="submit" disabled={transferSubmitting || !fromAccountId || !toAccountId || fromAccountId === toAccountId}>
+                    {transferSubmitting ? "Transferring..." : "Transfer"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+          <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button disabled={accounts.length === 0} />}>New transaction</DialogTrigger>
           <DialogContent>
             <DialogHeader>
@@ -234,7 +342,7 @@ export default function TransactionsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {TRANSACTION_TYPES.map((t) => (
+                    {CREATABLE_TRANSACTION_TYPES.map((t) => (
                       <SelectItem key={t} value={t}>
                         {t}
                       </SelectItem>
@@ -266,6 +374,7 @@ export default function TransactionsPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -423,7 +532,7 @@ export default function TransactionsPage() {
                   <TransactionTypeBadge type={t.type} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Amount value={t.amount} type={t.type} />
+                  <Amount value={t.amount} type={t.type} transferDirection={t.transferDirection} />
                 </TableCell>
                 <TableCell>
                   <Button variant="ghost" size="sm" onClick={() => handleDelete(t)}>
