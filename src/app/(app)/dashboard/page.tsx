@@ -134,7 +134,7 @@ export default function DashboardPage() {
             {budgets.map((budget) => (
               <div key={budget.id} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium">{budget.category?.name ?? "Category"}</span>
+                  <span className="font-medium">{budget.name}</span>
                   <span className="text-muted-foreground">
                     {formatCurrency(budget.spent)} / {formatCurrency(budget.amount)}
                   </span>

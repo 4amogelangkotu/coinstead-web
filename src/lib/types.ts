@@ -78,8 +78,9 @@ export interface TransactionPage {
 
 export interface Budget {
   id: string;
-  categoryId: string;
-  category?: Category;
+  name: string;
+  description: string | null;
+  categories: { id: string; name: string }[];
   amount: string;
   period: BudgetPeriod;
   startDate: string;

@@ -13,7 +13,7 @@ export function BudgetVsActualChart({ data }: { data: Budget[] }) {
       {sorted.map((budget) => (
         <div key={budget.id} className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2 text-sm">
-            <span className="truncate">{budget.category?.name ?? "Category"}</span>
+            <span className="truncate">{budget.name}</span>
             <span className="shrink-0 font-medium tabular-nums text-foreground">
               {formatCurrency(budget.spent)} / {formatCurrency(budget.amount)}
             </span>
