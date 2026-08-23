@@ -10,6 +10,7 @@ import type { Budget, BudgetPeriod, Category } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -40,7 +41,9 @@ export default function BudgetsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
 
-  const [categoryId, setCategoryId] = useState("");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [amount, setAmount] = useState("");
   const [period, setPeriod] = useState<BudgetPeriod>("MONTHLY");
   const [customStart, setCustomStart] = useState(today());
@@ -53,8 +56,13 @@ export default function BudgetsPage() {
   const totalBudgeted = budgets.reduce((sum, b) => sum + Number(b.amount), 0);
   const totalSpent = budgets.reduce((sum, b) => sum + b.spent, 0);
 
-  function categoryName(id: string) {
-    return categories.find((c) => c.id === id)?.name ?? "Category";
+  // A category can only belong to one budget at a time — categories already
+  // claimed by another budget are shown disabled in the picker rather than
+  // hidden, so it's clear why they're unavailable.
+  const categoryOwner = new Map<string, string>();
+  for (const b of budgets) {
+    if (editingBudget && b.id === editingBudget.id) continue;
+    for (const c of b.categories) categoryOwner.set(c.id, b.name);
   }
 
   function loadBudgets() {
@@ -69,7 +77,9 @@ export default function BudgetsPage() {
 
   function openCreateDialog() {
     setEditingBudget(null);
-    setCategoryId("");
+    setName("");
+    setDescription("");
+    setCategoryIds([]);
     setAmount("");
     setPeriod("MONTHLY");
     setCustomStart(today());
@@ -79,12 +89,18 @@ export default function BudgetsPage() {
 
   function openEditDialog(budget: Budget) {
     setEditingBudget(budget);
-    setCategoryId(budget.categoryId);
+    setName(budget.name);
+    setDescription(budget.description ?? "");
+    setCategoryIds(budget.categories.map((c) => c.id));
     setAmount(budget.amount);
     setPeriod(budget.period);
     setCustomStart(budget.startDate.slice(0, 10));
     setCustomEnd(budget.endDate ? budget.endDate.slice(0, 10) : today());
     setOpen(true);
+  }
+
+  function toggleCategory(id: string, checked: boolean) {
+    setCategoryIds((prev) => (checked ? [...prev, id] : prev.filter((c) => c !== id)));
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -93,6 +109,9 @@ export default function BudgetsPage() {
     try {
       if (editingBudget) {
         await api.patch(`/budgets/${editingBudget.id}`, {
+          name,
+          description: description.trim() || null,
+          categoryIds,
           amount: Number(amount),
           period,
           endDate: period === "CUSTOM" ? new Date(`${customEnd}T23:59:59.999`).toISOString() : undefined,
@@ -100,7 +119,9 @@ export default function BudgetsPage() {
         toast.success("Budget updated");
       } else {
         await api.post("/budgets", {
-          categoryId,
+          name,
+          description: description.trim() || undefined,
+          categoryIds,
           amount: Number(amount),
           period,
           startDate: period === "CUSTOM" ? new Date(`${customStart}T00:00:00.000`).toISOString() : undefined,
@@ -128,7 +149,8 @@ export default function BudgetsPage() {
   }
 
   const isCustom = period === "CUSTOM";
-  const canSubmit = editingBudget ? !!amount && (!isCustom || !!customEnd) : !!categoryId && !!amount && (!isCustom || (!!customStart && !!customEnd));
+  const canSubmit =
+    !!name.trim() && categoryIds.length > 0 && !!amount && (!isCustom || (!!customStart && !!customEnd));
 
   return (
     <div className="flex flex-col gap-4">
@@ -150,28 +172,51 @@ export default function BudgetsPage() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <Label>Category</Label>
-                {editingBudget ? (
-                  <p className="text-sm text-muted-foreground">
-                    {editingBudget.category?.name ?? categoryName(editingBudget.categoryId)} (can&apos;t be changed —
-                    delete and recreate to use a different category)
-                  </p>
-                ) : (
-                  <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")} required>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select category">
-                        {(value: string | null) => (value ? categoryName(value) : "Select category")}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {expenseCategories.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+                <Label htmlFor="budget-name">Name</Label>
+                <Input
+                  id="budget-name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Household, Summer trip"
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="budget-description">Description (optional)</Label>
+                <Input
+                  id="budget-description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="A note about what this covers"
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Categories</Label>
+                <div className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                  {expenseCategories.map((c) => {
+                    const ownerName = categoryOwner.get(c.id);
+                    return (
+                      <label
+                        key={c.id}
+                        className={cn(
+                          "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                          ownerName ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted"
+                        )}
+                      >
+                        <Checkbox
+                          checked={categoryIds.includes(c.id)}
+                          disabled={!!ownerName}
+                          onCheckedChange={(checked) => toggleCategory(c.id, checked === true)}
+                        />
+                        <span className="flex-1">{c.name}</span>
+                        {ownerName && <span className="text-xs text-muted-foreground">in &quot;{ownerName}&quot;</span>}
+                      </label>
+                    );
+                  })}
+                  {expenseCategories.length === 0 && (
+                    <p className="px-2 py-1.5 text-sm text-muted-foreground">No expense categories yet.</p>
+                  )}
+                </div>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="amount">Amount</Label>
@@ -277,7 +322,7 @@ export default function BudgetsPage() {
             <Card key={budget.id}>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between text-base">
-                  <span>{budget.category?.name ?? categoryName(budget.categoryId)}</span>
+                  <span>{budget.name}</span>
                   <div className="flex items-center">
                     <Button variant="ghost" size="sm" onClick={() => openEditDialog(budget)}>
                       Edit
@@ -287,6 +332,10 @@ export default function BudgetsPage() {
                     </Button>
                   </div>
                 </CardTitle>
+                <CardDescription className="flex flex-col gap-0.5">
+                  <span>{budget.categories.map((c) => c.name).join(", ")}</span>
+                  {budget.description && <span>{budget.description}</span>}
+                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
                 <Progress
