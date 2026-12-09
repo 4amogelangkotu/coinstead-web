@@ -19,7 +19,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 // Token lives in memory + sessionStorage (cleared when the tab closes) rather than
 // localStorage, to limit the window an XSS payload could exfiltrate it.
-const SESSION_KEY = "budgeting_session";
+const SESSION_KEY = "coinstead_session";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);

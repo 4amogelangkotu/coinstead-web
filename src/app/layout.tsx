@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Personal Budgeting",
-  description: "Track accounts, budgets, and spending",
+  title: "Coinstead",
+  description: "Your household's money, in one place",
 };
 
 export const viewport: Viewport = {

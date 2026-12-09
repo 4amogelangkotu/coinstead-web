@@ -62,7 +62,7 @@ export function AppSidebar() {
       <SidebarHeader className="px-3 py-3">
         <div className="flex items-center gap-2 px-1">
           <BrandMark className="size-7 rounded-lg [&_svg]:size-4" />
-          <span className="text-sm font-semibold">Personal Budgeting</span>
+          <span className="text-sm font-semibold">Coinstead</span>
         </div>
       </SidebarHeader>
       <SidebarContent>
