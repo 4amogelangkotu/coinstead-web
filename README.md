@@ -1,6 +1,6 @@
-# Personal Budgeting Web
+# Coinstead Web
 
-Web frontend for the [personal-budgeting-api](https://github.com/4amogelangkotu/personal-budgeting-api): accounts, categories, transactions, budgets, recurring transactions, spend/monthly reports, and PDF statement import, behind JWT-authenticated login and registration.
+Web frontend for the [coinstead-api](https://github.com/4amogelangkotu/coinstead-api): accounts, categories, transactions, budgets, recurring transactions, spend/monthly reports, and PDF statement import, behind JWT-authenticated login and registration.
 
 ## Stack
 
@@ -16,7 +16,7 @@ cp .env.example .env.local   # point NEXT_PUBLIC_API_URL at your running API
 npm run dev
 ```
 
-Requires the [personal-budgeting-api](https://github.com/4amogelangkotu/personal-budgeting-api) running and reachable at `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api/v1`).
+Requires the [coinstead-api](https://github.com/4amogelangkotu/coinstead-api) running and reachable at `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api/v1`).
 
 ## Auth
 
@@ -57,6 +57,6 @@ src/
 
 ## Deployment
 
-Live at `https://personal-budgeting-web.vercel.app`, deployed via `vercel --prod` (standard zero-config Next.js deploy). `NEXT_PUBLIC_API_URL` is set as a production env var to `https://personal-budgeting-api.vercel.app/api/v1`.
+Live at `https://coinstead-web.vercel.app`, deployed via `vercel --prod` (standard zero-config Next.js deploy). `NEXT_PUBLIC_API_URL` is set as a production env var to `https://coinstead-api.vercel.app/api/v1`.
 
 The GitHub repo is connected to the Vercel project, so pushes to `main` auto-deploy to production.
