@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
-import type { Account, Category, RecurringFrequency, RecurringTransaction, TransactionType } from "@/lib/types";
+import type { Account, Category, RecurringFrequency, RecurringTransaction, RunRecurringResult, TransactionType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +25,8 @@ import { usePagination } from "@/hooks/use-pagination";
 import { SortableTableHead } from "@/components/sortable-table-head";
 import { useSort } from "@/hooks/use-sort";
 
-const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
+const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
+const TYPE_LABELS: Record<TransactionType, string> = { INCOME: "Income", EXPENSE: "Expense", TRANSFER: "Transfer" };
 const FREQUENCIES: RecurringFrequency[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
 
 export default function RecurringPage() {
@@ -38,6 +39,7 @@ export default function RecurringPage() {
   const [running, setRunning] = useState(false);
 
   const [accountId, setAccountId] = useState("");
+  const [toAccountId, setToAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [type, setType] = useState<TransactionType>("EXPENSE");
   const [amount, setAmount] = useState("");
@@ -54,12 +56,21 @@ export default function RecurringPage() {
     return categories.find((c) => c.id === id)?.name ?? "Uncategorized";
   }
 
+  const isTransfer = type === "TRANSFER";
+  // A transfer rule created before destinations existed can't run until it's recreated.
+  const needsDestination = (r: RecurringTransaction) => r.type === "TRANSFER" && !r.toAccountId;
+
+  function ruleAccountLabel(r: RecurringTransaction) {
+    if (r.type !== "TRANSFER") return accountName(r.accountId);
+    return `${accountName(r.accountId)} → ${r.toAccountId ? accountName(r.toAccountId) : "?"}`;
+  }
+
   function recurringSortValue(r: RecurringTransaction, key: string): string | number | null {
     switch (key) {
       case "description":
         return (r.description ?? "").toLowerCase();
       case "account":
-        return accountName(r.accountId).toLowerCase();
+        return ruleAccountLabel(r).toLowerCase();
       case "type":
         return r.type;
       case "amount":
@@ -96,7 +107,8 @@ export default function RecurringPage() {
     try {
       await api.post("/recurring-transactions", {
         accountId,
-        categoryId: categoryId || undefined,
+        toAccountId: isTransfer ? toAccountId : undefined,
+        categoryId: !isTransfer && categoryId ? categoryId : undefined,
         type,
         amount: Number(amount),
         description: description || undefined,
@@ -128,8 +140,11 @@ export default function RecurringPage() {
   async function handleRunDue() {
     setRunning(true);
     try {
-      const result = await api.post<{ created: number }>("/recurring-transactions/run");
+      const result = await api.post<RunRecurringResult>("/recurring-transactions/run");
       toast.success(`${result.created} transaction(s) created`);
+      if (result.skipped?.length) {
+        toast.warning(`${result.skipped.length} transfer rule(s) skipped: they have no destination account. Recreate them to run.`);
+      }
       await loadRecurring();
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to run due recurring transactions");
@@ -141,7 +156,10 @@ export default function RecurringPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold">Recurring transactions</h1>
+        <div>
+          <h1 className="text-2xl font-semibold">Recurring transactions</h1>
+          <p className="text-sm text-muted-foreground">Due rules run automatically every hour, catching up anything missed.</p>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={handleRunDue} disabled={running}>
             {running ? "Running..." : "Run due now"}
@@ -154,8 +172,30 @@ export default function RecurringPage() {
               </DialogHeader>
               <form onSubmit={handleCreate} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                  <Label>Account</Label>
-                  <Select value={accountId} onValueChange={(v) => setAccountId(v ?? "")} required>
+                  <Label>Type</Label>
+                  <Select value={type} onValueChange={(v) => setType(v as TransactionType)}>
+                    <SelectTrigger>
+                      <SelectValue>{(value: TransactionType) => TYPE_LABELS[value]}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TRANSACTION_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {TYPE_LABELS[t]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>{isTransfer ? "From account" : "Account"}</Label>
+                  <Select
+                    value={accountId}
+                    onValueChange={(v) => {
+                      setAccountId(v ?? "");
+                      if (v === toAccountId) setToAccountId("");
+                    }}
+                    required
+                  >
                     <SelectTrigger>
                       <SelectValue placeholder="Select account">
                         {(value: string | null) => (value ? accountName(value) : "Select account")}
@@ -170,38 +210,45 @@ export default function RecurringPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Label>Category</Label>
-                  <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Uncategorized">
-                        {(value: string | null) => categoryName(value)}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label>Type</Label>
-                  <Select value={type} onValueChange={(v) => setType(v as TransactionType)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TRANSACTION_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {t}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {isTransfer ? (
+                  <div className="flex flex-col gap-2">
+                    <Label>To account</Label>
+                    <Select value={toAccountId} onValueChange={(v) => setToAccountId(v ?? "")} required>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select destination">
+                          {(value: string | null) => (value ? accountName(value) : "Select destination")}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts
+                          .filter((a) => a.id !== accountId)
+                          .map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <Label>Category</Label>
+                    <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Uncategorized">
+                          {(value: string | null) => categoryName(value)}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="amount">Amount</Label>
                   <Input
@@ -244,7 +291,7 @@ export default function RecurringPage() {
                   />
                 </div>
                 <DialogFooter>
-                  <Button type="submit" disabled={submitting || !accountId || !nextRunDate}>
+                  <Button type="submit" disabled={submitting || !accountId || !nextRunDate || (isTransfer && !toAccountId)}>
                     {submitting ? "Creating..." : "Create"}
                   </Button>
                 </DialogFooter>
@@ -292,7 +339,12 @@ export default function RecurringPage() {
             {pagination.pageItems.map((r) => (
               <TableRow key={r.id}>
                 <TableCell>{r.description || "-"}</TableCell>
-                <TableCell>{accountName(r.accountId)}</TableCell>
+                <TableCell>
+                  {ruleAccountLabel(r)}
+                  {needsDestination(r) && (
+                    <span className="block text-xs text-destructive">No destination: not running. Recreate it.</span>
+                  )}
+                </TableCell>
                 <TableCell>
                   <TransactionTypeBadge type={r.type} />
                 </TableCell>
