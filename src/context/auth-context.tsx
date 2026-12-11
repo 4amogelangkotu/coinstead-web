@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { api, setAuthToken } from "@/lib/api-client";
+import { toast } from "sonner";
+import { api, setAuthToken, setSessionEndedHandler } from "@/lib/api-client";
 import type { AuthResponse, User } from "@/lib/types";
 
 interface AuthContextValue {
@@ -13,6 +14,8 @@ interface AuthContextValue {
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => void;
   updateUser: (user: User) => void;
+  /** Swaps in a new token for this session (after a password change signed out the old one). */
+  replaceToken: (token: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -55,13 +58,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     applySession(session);
   }
 
-  function logout() {
+  const logout = useCallback(() => {
     setAuthToken(null);
     setToken(null);
     setUser(null);
     sessionStorage.removeItem(SESSION_KEY);
     router.push("/login");
-  }
+  }, [router]);
 
   // Called after a profile update so the rest of the app (name in the sidebar,
   // currency everywhere money is shown) reflects the change immediately.
@@ -70,8 +73,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (token) sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, user: nextUser }));
   }
 
+  function replaceToken(nextToken: string) {
+    if (user) applySession({ token: nextToken, user });
+  }
+
+  // A signed-in request came back 401: this session expired or was signed out
+  // elsewhere. Clear it and go to the login page instead of failing quietly.
+  useEffect(() => {
+    setSessionEndedHandler(() => {
+      toast.info("You've been signed out. Please log in again.");
+      logout();
+    });
+    return () => setSessionEndedHandler(null);
+  }, [logout]);
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateUser, replaceToken }}>
       {children}
     </AuthContext.Provider>
   );
