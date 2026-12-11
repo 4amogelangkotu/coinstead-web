@@ -38,6 +38,11 @@ export default function SavingsPage() {
   const [name, setName] = useState("");
   const [targetAmount, setTargetAmount] = useState("");
   const [targetDate, setTargetDate] = useState("");
+  const [allocatedAmount, setAllocatedAmount] = useState("");
+
+  // The goal whose allocation is being edited, and the amount typed for it.
+  const [allocating, setAllocating] = useState<SavingsGoal | null>(null);
+  const [allocationInput, setAllocationInput] = useState("");
 
   function accountName(id: string) {
     return accounts.find((a) => a.id === id)?.name ?? "-";
@@ -62,15 +67,41 @@ export default function SavingsPage() {
         name,
         targetAmount: Number(targetAmount),
         targetDate: targetDate ? new Date(targetDate).toISOString() : undefined,
+        allocatedAmount: allocatedAmount ? Number(allocatedAmount) : undefined,
       });
       setName("");
       setTargetAmount("");
       setTargetDate("");
+      setAllocatedAmount("");
       setOpen(false);
       await loadGoals();
       toast.success("Savings goal created");
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to create savings goal");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function openAllocate(goal: SavingsGoal) {
+    setAllocating(goal);
+    setAllocationInput(goal.allocatedAmount === null ? "" : String(goal.allocatedAmount));
+  }
+
+  async function handleAllocate(e: FormEvent) {
+    e.preventDefault();
+    if (!allocating) return;
+    setSubmitting(true);
+    try {
+      // Blank clears it: the goal goes back to counting what's left on the account.
+      await api.patch(`/savings-goals/${allocating.id}`, {
+        allocatedAmount: allocationInput === "" ? null : Number(allocationInput),
+      });
+      setAllocating(null);
+      await loadGoals();
+      toast.success("Allocation saved");
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to save allocation");
     } finally {
       setSubmitting(false);
     }
@@ -117,7 +148,21 @@ export default function SavingsPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">Progress tracks this account&apos;s balance.</p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="goal-allocation">Amount set aside (optional)</Label>
+                <Input
+                  id="goal-allocation"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={allocatedAmount}
+                  onChange={(e) => setAllocatedAmount(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  The part of this account&apos;s balance that belongs to this goal. Leave blank to count whatever
+                  the account holds beyond its other goals.
+                </p>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="goal-amount">Target amount</Label>
@@ -156,9 +201,14 @@ export default function SavingsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between text-base">
                   <span>{goal.name}</span>
-                  <Button variant="ghost" size="sm" onClick={() => handleDelete(goal.id)}>
-                    Delete
-                  </Button>
+                  <span className="flex gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => openAllocate(goal)}>
+                      Allocate
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleDelete(goal.id)}>
+                      Delete
+                    </Button>
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
@@ -167,7 +217,22 @@ export default function SavingsPage() {
                   <span>{formatCurrency(goal.currentAmount)} saved</span>
                   <span>{formatCurrency(goal.targetAmount)} goal</span>
                 </div>
-                <p className="text-sm text-muted-foreground">{goal.accountName}</p>
+                <p className="text-sm text-muted-foreground">
+                  {goal.accountName} ·{" "}
+                  {goal.allocatedAmount !== null
+                    ? `${formatCurrency(goal.allocatedAmount)} set aside`
+                    : "counts what's left in the account"}
+                </p>
+                {goal.needsAllocation && (
+                  <p className="text-sm text-destructive">
+                    Other goals share this account without an allocation. Allocate an amount to count progress.
+                  </p>
+                )}
+                {goal.overAllocated && (
+                  <p className="text-sm text-destructive">
+                    This account&apos;s allocations add up to more than its balance.
+                  </p>
+                )}
 
                 {goal.reached ? (
                   <Badge variant="success" className="w-fit">
@@ -195,6 +260,36 @@ export default function SavingsPage() {
           ))}
         </div>
       )}
+
+      <Dialog open={allocating !== null} onOpenChange={(o) => !o && setAllocating(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Allocate to {allocating?.name}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleAllocate} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="allocation">Amount set aside</Label>
+              <Input
+                id="allocation"
+                type="number"
+                step="0.01"
+                min="0"
+                value={allocationInput}
+                onChange={(e) => setAllocationInput(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                The part of {allocating?.accountName}&apos;s balance that belongs to this goal. Leave blank to count
+                whatever the account holds beyond its other goals.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? "Saving..." : "Save"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <PaginationControls
         page={pagination.page}

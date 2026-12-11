@@ -101,6 +101,12 @@ export interface SavingsGoal {
   targetAmount: number;
   targetDate: string | null;
   createdAt: string;
+  /** Set aside for this goal. Null = it counts what the account holds beyond other goals' allocations. */
+  allocatedAmount: number | null;
+  /** Several goals on the account have no allocation, so this one counts 0 until it gets one. */
+  needsAllocation: boolean;
+  /** The account's allocations add up to more than its balance. */
+  overAllocated: boolean;
   currentAmount: number;
   percentUsed: number;
   remaining: number;
