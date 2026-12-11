@@ -85,6 +85,8 @@ export interface Budget {
   period: BudgetPeriod;
   startDate: string;
   endDate: string | null;
+  /** False until startDate: nothing is counted yet, and currentPeriod is the first period it will count. */
+  started: boolean;
   currentPeriod: { start: string; end: string };
   spent: number;
   remaining: number;

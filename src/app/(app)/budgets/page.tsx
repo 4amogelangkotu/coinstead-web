@@ -28,8 +28,17 @@ const PERIOD_LABELS: Record<BudgetPeriod, string> = {
   CUSTOM: "Custom (event / date range)",
 };
 
+// YYYY-MM-DD in the browser's own time zone, for <input type="date">. Custom
+// budget dates are saved as local midnight / end of day, so reading them back
+// with toISOString() would show the previous day east of UTC (and moving it
+// back a day on every save).
+function localDateInput(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return localDateInput(new Date());
 }
 
 export default function BudgetsPage() {
@@ -94,8 +103,8 @@ export default function BudgetsPage() {
     setCategoryIds(budget.categories.map((c) => c.id));
     setAmount(budget.amount);
     setPeriod(budget.period);
-    setCustomStart(budget.startDate.slice(0, 10));
-    setCustomEnd(budget.endDate ? budget.endDate.slice(0, 10) : today());
+    setCustomStart(localDateInput(new Date(budget.startDate)));
+    setCustomEnd(budget.endDate ? localDateInput(new Date(budget.endDate)) : today());
     setOpen(true);
   }
 
@@ -114,6 +123,7 @@ export default function BudgetsPage() {
           categoryIds,
           amount: Number(amount),
           period,
+          startDate: period === "CUSTOM" ? new Date(`${customStart}T00:00:00.000`).toISOString() : undefined,
           endDate: period === "CUSTOM" ? new Date(`${customEnd}T23:59:59.999`).toISOString() : undefined,
         });
         toast.success("Budget updated");
@@ -348,9 +358,11 @@ export default function BudgetsPage() {
                 </div>
                 <p className={cn("text-sm", budget.remaining < 0 ? "text-destructive" : "text-muted-foreground")}>
                   {budget.period === "CUSTOM" ? "Custom" : PERIOD_LABELS[budget.period]} ·{" "}
-                  {budget.remaining >= 0
-                    ? `${formatCurrency(budget.remaining)} remaining`
-                    : `${formatCurrency(Math.abs(budget.remaining))} over budget`}
+                  {!budget.started
+                    ? `Starts ${formatDate(budget.startDate)}`
+                    : budget.remaining >= 0
+                      ? `${formatCurrency(budget.remaining)} remaining`
+                      : `${formatCurrency(Math.abs(budget.remaining))} over budget`}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {formatDate(budget.currentPeriod.start)} –{" "}
