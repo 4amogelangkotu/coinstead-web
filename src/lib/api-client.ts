@@ -12,9 +12,17 @@ export class ApiClientError extends Error {
 }
 
 let authToken: string | null = null;
+let onSessionEnded: (() => void) | null = null;
 
 export function setAuthToken(token: string | null) {
   authToken = token;
+}
+
+// Called when a signed-in request comes back 401: the token expired or was
+// signed out (password changed, or "log out everywhere" on another device).
+// The API returns 401 to a signed-in request for nothing else.
+export function setSessionEndedHandler(handler: (() => void) | null) {
+  onSessionEnded = handler;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -26,7 +34,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...(options.headers as Record<string, string> | undefined),
   };
 
+  const sentToken = authToken;
   const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+
+  // Only if the token that failed is still the current one: a request that
+  // overlapped a fresh login must not sign the new session out.
+  if (res.status === 401 && sentToken && sentToken === authToken) onSessionEnded?.();
 
   if (res.status === 204) {
     return undefined as T;

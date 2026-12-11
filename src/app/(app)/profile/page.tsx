@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ProfilePage() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, replaceToken, logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
   const [savingName, setSavingName] = useState(false);
 
@@ -44,15 +45,29 @@ export default function ProfilePage() {
     }
     setChangingPassword(true);
     try {
-      await api.post("/users/me/change-password", { currentPassword, newPassword });
+      // Changing the password signs out every session; this tab carries on with the fresh token.
+      const { token } = await api.post<{ token: string }>("/users/me/change-password", { currentPassword, newPassword });
+      replaceToken(token);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Password changed");
+      toast.success("Password changed. Other devices have been signed out.");
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to change password");
     } finally {
       setChangingPassword(false);
+    }
+  }
+
+  async function handleSignOutEverywhere() {
+    setSigningOut(true);
+    try {
+      await api.post("/users/me/sign-out-everywhere");
+      toast.success("Signed out on every device");
+      logout();
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Failed to sign out everywhere");
+      setSigningOut(false);
     }
   }
 
@@ -130,6 +145,21 @@ export default function ProfilePage() {
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card className="max-w-lg">
+        <CardHeader>
+          <CardTitle>Sessions</CardTitle>
+          <CardDescription>
+            Signs you out on every browser and device, this one included. Use it if a device is lost or you signed in
+            somewhere you shouldn&apos;t have. Changing your password does this too.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" onClick={handleSignOutEverywhere} disabled={signingOut}>
+            {signingOut ? "Signing out..." : "Log out everywhere"}
+          </Button>
         </CardContent>
       </Card>
     </div>
