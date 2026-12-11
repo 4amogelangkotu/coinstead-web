@@ -150,6 +150,13 @@ export default function AccountsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {editingAccount && isLiabilityAccountType(editingAccount.type) !== isLiability && (
+                  <p className="text-xs text-muted-foreground">
+                    Switching between an asset and a liability flips the balance&apos;s sign (
+                    {formatCurrency(Number(editingAccount.balance))} becomes{" "}
+                    {formatCurrency(-Number(editingAccount.balance))}), so your net worth stays the same.
+                  </p>
+                )}
                 {isLiability && (
                   <p className="text-xs text-muted-foreground">
                     A liability — balance is the amount you owe, and it&apos;s subtracted from your net worth instead

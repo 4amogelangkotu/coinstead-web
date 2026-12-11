@@ -111,13 +111,22 @@ export interface SavingsGoal {
 export interface RecurringTransaction {
   id: string;
   accountId: string;
+  /** TRANSFER rules only: the destination account. Null on a transfer rule means it can't run. */
+  toAccountId: string | null;
   categoryId: string | null;
   type: TransactionType;
   amount: string;
   description: string | null;
   frequency: RecurringFrequency;
   nextRunDate: string;
+  /** Day of month monthly/yearly rules land on, clamped in shorter months. */
+  anchorDay: number | null;
   active: boolean;
+}
+
+export interface RunRecurringResult {
+  created: number;
+  skipped: { id: string; reason: string }[];
 }
 
 export interface ShoppingListItem {
