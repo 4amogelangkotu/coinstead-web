@@ -62,6 +62,9 @@ export default function ImportPage() {
       const form = new FormData();
       form.append("accountId", accountId);
       form.append("method", method);
+      // Lets the API match transactions you added by hand to the statement's
+      // dates in your own time zone, so near-midnight duplicates are caught.
+      form.append("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone);
       form.append("file", file);
       const result = await api.postForm<StatementParseResult>("/statement-imports/parse", form);
       setRows(result.transactions.map((t) => ({ ...t, include: !t.isDuplicate })));
