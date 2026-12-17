@@ -8,6 +8,7 @@ import { api, ApiClientError } from "@/lib/api-client";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { ShoppingList } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -118,7 +119,7 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
     }
   }
 
-  if (loading) return <p className="text-muted-foreground">Loading...</p>;
+  if (loading) return <LoadingState />;
 
   if (notFound || !list) {
     return (
@@ -177,6 +178,7 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
         />
         <Input
           type="number"
+          inputMode="decimal"
           step="0.01"
           min="0"
           placeholder="Price"

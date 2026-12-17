@@ -8,6 +8,7 @@ import { api, ApiClientError } from "@/lib/api-client";
 import { formatDate, budgetIndicatorClass, financialMonthKey } from "@/lib/format";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { useAuth } from "@/context/auth-context";
+import { LoadingState } from "@/components/loading-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Amount } from "@/components/amount";
@@ -44,10 +45,11 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
   }, [user?.budgetCycleStartDay]);
 
-  if (loading) return <p className="text-muted-foreground">Loading...</p>;
+  if (loading) return <LoadingState variant="cards" />;
 
   return (
     <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Dashboard</h1>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader>
@@ -140,6 +142,8 @@ export default function DashboardPage() {
                   </span>
                 </div>
                 <Progress
+                  aria-label={`${budget.name} budget`}
+                  getAriaValueText={() => `${formatCurrency(budget.spent)} of ${formatCurrency(budget.amount)} spent`}
                   value={Math.min(budget.percentUsed, 100)}
                   indicatorClassName={budgetIndicatorClass(budget.percentUsed)}
                 />

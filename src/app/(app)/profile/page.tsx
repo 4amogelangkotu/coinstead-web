@@ -91,7 +91,7 @@ export default function ProfilePage() {
           <form onSubmit={handleSaveName} className="flex flex-col gap-2">
             <Label htmlFor="name">Name</Label>
             <div className="flex gap-2">
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
+              <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
               <Button type="submit" disabled={savingName || name.trim() === user?.name}>
                 {savingName ? "Saving..." : "Save"}
               </Button>
@@ -112,6 +112,7 @@ export default function ProfilePage() {
               <Input
                 id="current-password"
                 type="password"
+                autoComplete="current-password"
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -122,6 +123,7 @@ export default function ProfilePage() {
               <Input
                 id="new-password"
                 type="password"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 value={newPassword}
@@ -133,6 +135,7 @@ export default function ProfilePage() {
               <Input
                 id="confirm-password"
                 type="password"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 value={confirmPassword}
