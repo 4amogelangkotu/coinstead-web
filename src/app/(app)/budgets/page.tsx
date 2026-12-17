@@ -7,6 +7,7 @@ import { budgetIndicatorClass, formatDate } from "@/lib/format";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { Budget, BudgetPeriod, Category } from "@/lib/types";
+import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -149,14 +150,12 @@ export default function BudgetsPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    try {
-      await api.delete(`/budgets/${id}`);
-      await loadBudgets();
-      toast.success("Budget deleted");
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete budget");
-    }
+  function handleDelete(budget: Budget) {
+    removeWithUndo(budget, setBudgets, {
+      message: `${budget.name} deleted`,
+      commit: () => api.delete(`/budgets/${budget.id}`),
+      errorMessage: "Failed to delete budget",
+    });
   }
 
   const isCustom = period === "CUSTOM";
@@ -339,7 +338,7 @@ export default function BudgetsPage() {
                     <Button variant="ghost" size="sm" aria-label={`Edit ${budget.name}`} onClick={() => openEditDialog(budget)}>
                       Edit
                     </Button>
-                    <Button variant="ghost" size="sm" aria-label={`Delete ${budget.name}`} onClick={() => handleDelete(budget.id)}>
+                    <Button variant="ghost" size="sm" aria-label={`Delete ${budget.name}`} onClick={() => handleDelete(budget)}>
                       Delete
                     </Button>
                   </div>

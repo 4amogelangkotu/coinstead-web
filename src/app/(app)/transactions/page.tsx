@@ -28,6 +28,7 @@ import { DetailRow, DetailsSheet, MobileList, MobileListRow } from "@/components
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SlidersHorizontal } from "lucide-react";
 import { clearQuickAdd, isQuickAddPending, onQuickAdd } from "@/lib/quick-add";
+import { deleteWithUndo, reinsert } from "@/lib/undo-delete";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 const CREATABLE_TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
@@ -252,18 +253,33 @@ export default function TransactionsPage() {
     }
   }
 
-  async function handleDelete(t: Transaction) {
-    try {
-      await api.delete(`/transactions/${t.id}`);
-      setSelectedId(null);
-      const isLastItemOnPage = page?.items.length === 1 && pageNumber > 1;
-      const targetPage = isLastItemOnPage ? pageNumber - 1 : pageNumber;
-      if (targetPage === pageNumber) await loadTransactions(targetPage, pageSize);
-      else setPageNumber(targetPage);
-      toast.success("Transaction deleted");
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete transaction");
-    }
+  function handleDelete(t: Transaction) {
+    setSelectedId(null);
+    const fromPage = pageNumber;
+    const emptiesPage = page?.items.length === 1 && pageNumber > 1;
+    let index = -1;
+    deleteWithUndo({
+      message: `${t.description || "Transaction"} deleted`,
+      hide: () =>
+        setPage((p) => {
+          if (!p) return p;
+          index = p.items.findIndex((i) => i.id === t.id);
+          return { ...p, items: p.items.filter((i) => i.id !== t.id), total: p.total - 1 };
+        }),
+      // Only back onto the page it came from; elsewhere it shows up when that page loads.
+      restore: () =>
+        setPage((p) =>
+          p && p.page === fromPage && !p.items.some((i) => i.id === t.id)
+            ? { ...p, items: reinsert(p.items, t, index), total: p.total + 1 }
+            : p
+        ),
+      commit: () => api.delete(`/transactions/${t.id}`),
+      errorMessage: "Failed to delete transaction",
+      // Step back a page once its last row is gone.
+      onDeleted: () => {
+        if (emptiesPage) setPageNumber((n) => (n === fromPage ? n - 1 : n));
+      },
+    });
   }
 
   const totalPages = page ? Math.max(1, Math.ceil(page.total / page.pageSize)) : 1;
