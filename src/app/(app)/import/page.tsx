@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Amount } from "@/components/amount";
 import { TransactionTypeBadge } from "@/components/transaction-type-badge";
+import { MobileList, MobileListRow } from "@/components/mobile-list";
 
 interface ReviewRow extends StatementTransactionPreview {
   include: boolean;
@@ -110,6 +111,49 @@ export default function ImportPage() {
 
   const includedCount = rows?.filter((r) => r.include).length ?? 0;
 
+
+  // The review's category picker, shared by the table and the phone list.
+  function renderCategoryPicker(row: ReviewRow, index: number, triggerClassName?: string) {
+    return (
+      <div className="flex flex-col gap-1">
+        <Select
+          value={row.categoryId ?? ""}
+          onValueChange={(v) =>
+            updateRow(
+              index,
+              v
+                ? { categoryId: v, isNewCategory: false }
+                : { categoryId: null, categoryName: null, isNewCategory: false }
+            )
+          }
+        >
+          <SelectTrigger size="sm" className={triggerClassName} aria-label={`Category for ${row.description}`}>
+            <SelectValue placeholder="Uncategorized">
+              {(value: string | null) =>
+                value
+                  ? categoryName(value)
+                  : row.isNewCategory && row.categoryName
+                    ? row.categoryName
+                    : "Uncategorized"
+              }
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">Uncategorized</SelectItem>
+            {categories.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {row.isNewCategory && row.categoryName && (
+          <span className="text-xs text-muted-foreground">New category</span>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Import statement</h1>
@@ -194,78 +238,70 @@ export default function ImportPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-0">Include</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row, index) => (
-                  <TableRow key={index}>
-                    <TableCell>
-                      <Checkbox
-                        checked={row.include}
-                        onCheckedChange={(checked) => updateRow(index, { include: checked })}
-                      />
-                    </TableCell>
-                    <TableCell>{formatDate(row.date)}</TableCell>
-                    <TableCell>{row.description}</TableCell>
-                    <TableCell>
-                      <TransactionTypeBadge type={row.type} />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Amount value={row.amount} type={row.type} />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col gap-1">
-                        <Select
-                          value={row.categoryId ?? ""}
-                          onValueChange={(v) =>
-                            updateRow(
-                              index,
-                              v
-                                ? { categoryId: v, isNewCategory: false }
-                                : { categoryId: null, categoryName: null, isNewCategory: false }
-                            )
-                          }
-                        >
-                          <SelectTrigger size="sm">
-                            <SelectValue placeholder="Uncategorized">
-                              {(value: string | null) =>
-                                value
-                                  ? categoryName(value)
-                                  : row.isNewCategory && row.categoryName
-                                    ? row.categoryName
-                                    : "Uncategorized"
-                              }
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="">Uncategorized</SelectItem>
-                            {categories.map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
-                                {c.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        {row.isNewCategory && row.categoryName && (
-                          <span className="text-xs text-muted-foreground">New category</span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>{row.isDuplicate && <Badge variant="outline">Possible duplicate</Badge>}</TableCell>
+            <MobileList label="Extracted transactions">
+              {rows.map((row, index) => (
+                <MobileListRow
+                  key={index}
+                  leading={
+                    <Checkbox
+                      checked={row.include}
+                      onCheckedChange={(checked) => updateRow(index, { include: checked })}
+                      aria-label={`Include ${row.description}`}
+                    />
+                  }
+                  title={row.description}
+                  subtitle={formatDate(row.date)}
+                  trailing={<Amount value={row.amount} type={row.type} />}
+                >
+                  {renderCategoryPicker(row, index, "w-full")}
+                  {row.isDuplicate && (
+                    <Badge variant="outline" className="self-start">
+                      Possible duplicate
+                    </Badge>
+                  )}
+                </MobileListRow>
+              ))}
+            </MobileList>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-0">Include</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead />
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row, index) => (
+                    <TableRow key={index}>
+                      <TableCell>
+                        <Checkbox
+                          checked={row.include}
+                          onCheckedChange={(checked) => updateRow(index, { include: checked })}
+                          aria-label={`Include ${row.description}`}
+                        />
+                      </TableCell>
+                      <TableCell>{formatDate(row.date)}</TableCell>
+                      <TableCell>{row.description}</TableCell>
+                      <TableCell>
+                        <TransactionTypeBadge type={row.type} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Amount value={row.amount} type={row.type} />
+                      </TableCell>
+                      <TableCell>
+                        {renderCategoryPicker(row, index)}
+                      </TableCell>
+                      <TableCell>{row.isDuplicate && <Badge variant="outline">Possible duplicate</Badge>}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
 
             <div>
               <Button onClick={handleImport} disabled={includedCount === 0 || importing}>

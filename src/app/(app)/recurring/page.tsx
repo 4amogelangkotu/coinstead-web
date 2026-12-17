@@ -25,6 +25,8 @@ import { PaginationControls } from "@/components/pagination-controls";
 import { usePagination } from "@/hooks/use-pagination";
 import { SortableTableHead } from "@/components/sortable-table-head";
 import { useSort } from "@/hooks/use-sort";
+import { DetailRow, DetailsSheet, MobileList, MobileListRow } from "@/components/mobile-list";
+import { TransactionTypeIcon } from "@/components/transaction-type-icon";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 const TYPE_LABELS: Record<TransactionType, string> = { INCOME: "Income", EXPENSE: "Expense", TRANSFER: "Transfer" };
@@ -32,6 +34,9 @@ const FREQUENCIES: RecurringFrequency[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY
 
 export default function RecurringPage() {
   const [items, setItems] = useState<RecurringTransaction[]>([]);
+  // The rule open in the phone details sheet.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = items.find((item) => item.id === selectedId) ?? null;
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +64,8 @@ export default function RecurringPage() {
 
   const isTransfer = type === "TRANSFER";
   // A transfer rule created before destinations existed can't run until it's recreated.
+  // "MONTHLY" -> "Monthly", for the phone list where space is tight.
+  const frequencyLabel = (f: RecurringFrequency) => f.charAt(0) + f.slice(1).toLowerCase();
   const needsDestination = (r: RecurringTransaction) => r.type === "TRANSFER" && !r.toAccountId;
 
   function ruleAccountLabel(r: RecurringTransaction) {
@@ -131,6 +138,7 @@ export default function RecurringPage() {
   async function handleDelete(id: string) {
     try {
       await api.delete(`/recurring-transactions/${id}`);
+      setSelectedId(null);
       await loadRecurring();
       toast.success("Deleted");
     } catch (err) {
@@ -306,71 +314,117 @@ export default function RecurringPage() {
       {loading ? (
         <LoadingState />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <SortableTableHead sortKey="description" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
-                Description
-              </SortableTableHead>
-              <SortableTableHead sortKey="account" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
-                Account
-              </SortableTableHead>
-              <SortableTableHead sortKey="type" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
-                Type
-              </SortableTableHead>
-              <SortableTableHead
-                sortKey="amount"
-                activeKey={sort.sortKey}
-                direction={sort.direction}
-                onSort={sort.toggleSort}
-                className="text-right"
-                align="right"
-              >
-                Amount
-              </SortableTableHead>
-              <SortableTableHead sortKey="frequency" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
-                Frequency
-              </SortableTableHead>
-              <SortableTableHead sortKey="nextRunDate" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
-                Next run
-              </SortableTableHead>
-              <TableHead className="w-0" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <>
+          <MobileList label="Recurring transactions" empty="No recurring transactions yet.">
             {pagination.pageItems.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell>{r.description || "-"}</TableCell>
-                <TableCell>
-                  {ruleAccountLabel(r)}
-                  {needsDestination(r) && (
-                    <span className="block text-xs text-destructive">No destination: not running. Recreate it.</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <TransactionTypeBadge type={r.type} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Amount value={r.amount} type={r.type} />
-                </TableCell>
-                <TableCell>{r.frequency}</TableCell>
-                <TableCell>{formatDate(r.nextRunDate)}</TableCell>
-                <TableCell>
-                  <Button variant="ghost" size="sm" aria-label={`Delete ${r.description || "recurring transaction"}`} onClick={() => handleDelete(r.id)}>
-                    Delete
-                  </Button>
-                </TableCell>
-              </TableRow>
+              <MobileListRow
+                key={r.id}
+                leading={<TransactionTypeIcon type={r.type} />}
+                title={r.description || "-"}
+                subtitle={
+                  needsDestination(r) ? (
+                    <span className="text-destructive">Not running: no destination</span>
+                  ) : (
+                    `${frequencyLabel(r.frequency)} · ${formatDate(r.nextRunDate)}`
+                  )
+                }
+                trailing={<Amount value={r.amount} type={r.type} />}
+                onOpen={() => setSelectedId(r.id)}
+              />
             ))}
-            {items.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center text-muted-foreground">
-                  No recurring transactions yet.
-                </TableCell>
-              </TableRow>
+          </MobileList>
+          <DetailsSheet
+            open={!!selected}
+            onOpenChange={(isOpen) => !isOpen && setSelectedId(null)}
+            title={selected?.description || "Recurring transaction"}
+            description={selected ? `${frequencyLabel(selected.frequency)} · next run ${formatDate(selected.nextRunDate)}` : undefined}
+          >
+            {selected && (
+              <>
+                <DetailRow label="Amount">
+                  <Amount value={selected.amount} type={selected.type} />
+                </DetailRow>
+                <DetailRow label="Type">
+                  <TransactionTypeBadge type={selected.type} />
+                </DetailRow>
+                <DetailRow label="Account">{ruleAccountLabel(selected)}</DetailRow>
+                {needsDestination(selected) && (
+                  <p className="text-sm text-destructive">No destination: not running. Recreate it.</p>
+                )}
+                <Button variant="destructive" className="w-full" onClick={() => handleDelete(selected.id)}>
+                  Delete recurring transaction
+                </Button>
+              </>
             )}
-          </TableBody>
-        </Table>
+          </DetailsSheet>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <SortableTableHead sortKey="description" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                    Description
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="account" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                    Account
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="type" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                    Type
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="amount"
+                    activeKey={sort.sortKey}
+                    direction={sort.direction}
+                    onSort={sort.toggleSort}
+                    className="text-right"
+                    align="right"
+                  >
+                    Amount
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="frequency" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                    Frequency
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="nextRunDate" activeKey={sort.sortKey} direction={sort.direction} onSort={sort.toggleSort}>
+                    Next run
+                  </SortableTableHead>
+                  <TableHead className="w-0" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pagination.pageItems.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>{r.description || "-"}</TableCell>
+                    <TableCell>
+                      {ruleAccountLabel(r)}
+                      {needsDestination(r) && (
+                        <span className="block text-xs text-destructive">No destination: not running. Recreate it.</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <TransactionTypeBadge type={r.type} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Amount value={r.amount} type={r.type} />
+                    </TableCell>
+                    <TableCell>{r.frequency}</TableCell>
+                    <TableCell>{formatDate(r.nextRunDate)}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="sm" aria-label={`Delete ${r.description || "recurring transaction"}`} onClick={() => handleDelete(r.id)}>
+                        Delete
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground">
+                      No recurring transactions yet.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
 
       <PaginationControls
