@@ -7,7 +7,8 @@ import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api-client";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
-import type { ShoppingList } from "@/lib/types";
+import type { ShoppingList, ShoppingListItem } from "@/lib/types";
+import { deleteWithUndo, reinsert } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,13 +85,20 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
     }
   }
 
-  async function handleDeleteItem(itemId: string) {
-    try {
-      const updated = await api.delete<ShoppingList>(`/shopping-lists/${id}/items/${itemId}`);
-      setList(updated);
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete item");
-    }
+  function handleDeleteItem(item: ShoppingListItem) {
+    let index = -1;
+    deleteWithUndo({
+      message: `${item.name} removed`,
+      hide: () =>
+        setList((prev) => {
+          if (!prev) return prev;
+          index = prev.items.findIndex((i) => i.id === item.id);
+          return { ...prev, items: prev.items.filter((i) => i.id !== item.id) };
+        }),
+      restore: () => setList((prev) => prev && { ...prev, items: reinsert(prev.items, item, index) }),
+      commit: () => api.delete(`/shopping-lists/${id}/items/${item.id}`),
+      errorMessage: "Failed to delete item",
+    });
   }
 
   async function handleClearChecked() {
@@ -212,7 +220,7 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
                   {formatCurrency(item.estimatedPrice)}
                 </span>
               )}
-              <Button variant="ghost" size="icon" aria-label="Delete item" onClick={() => handleDeleteItem(item.id)}>
+              <Button variant="ghost" size="icon" aria-label={`Delete ${item.name}`} onClick={() => handleDeleteItem(item)}>
                 <Trash2 className="size-4" />
               </Button>
             </li>

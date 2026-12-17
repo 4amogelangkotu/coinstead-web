@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import type { Account, Category, RecurringFrequency, RecurringTransaction, RunRecurringResult, TransactionType } from "@/lib/types";
+import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,15 +136,13 @@ export default function RecurringPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    try {
-      await api.delete(`/recurring-transactions/${id}`);
-      setSelectedId(null);
-      await loadRecurring();
-      toast.success("Deleted");
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete");
-    }
+  function handleDelete(rule: RecurringTransaction) {
+    setSelectedId(null);
+    removeWithUndo(rule, setItems, {
+      message: `${rule.description || "Recurring transaction"} deleted`,
+      commit: () => api.delete(`/recurring-transactions/${rule.id}`),
+      errorMessage: "Failed to delete recurring transaction",
+    });
   }
 
   async function handleRunDue() {
@@ -351,7 +350,7 @@ export default function RecurringPage() {
                 {needsDestination(selected) && (
                   <p className="text-sm text-destructive">No destination: not running. Recreate it.</p>
                 )}
-                <Button variant="destructive" className="w-full" onClick={() => handleDelete(selected.id)}>
+                <Button variant="destructive" className="w-full" onClick={() => handleDelete(selected)}>
                   Delete recurring transaction
                 </Button>
               </>
@@ -408,7 +407,7 @@ export default function RecurringPage() {
                     <TableCell>{r.frequency}</TableCell>
                     <TableCell>{formatDate(r.nextRunDate)}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="sm" aria-label={`Delete ${r.description || "recurring transaction"}`} onClick={() => handleDelete(r.id)}>
+                      <Button variant="ghost" size="sm" aria-label={`Delete ${r.description || "recurring transaction"}`} onClick={() => handleDelete(r)}>
                         Delete
                       </Button>
                     </TableCell>

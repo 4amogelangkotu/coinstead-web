@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import type { Category, CategoryRule, CategoryType } from "@/lib/types";
+import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,14 +104,14 @@ export default function CategoriesPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    try {
-      await api.delete(`/categories/${id}`);
-      await loadCategories();
-      toast.success("Category deleted");
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete category");
-    }
+  function handleDelete(category: Category) {
+    removeWithUndo(category, setCategories, {
+      message: `${category.name} deleted`,
+      commit: () => api.delete(`/categories/${category.id}`),
+      errorMessage: "Failed to delete category",
+      // The API deletes the category's rules with it.
+      onDeleted: () => void loadRules().catch(() => {}),
+    });
   }
 
   async function handleAddRule(e: FormEvent) {
@@ -147,14 +148,12 @@ export default function CategoriesPage() {
     }
   }
 
-  async function handleDeleteRule(id: string) {
-    try {
-      await api.delete(`/category-rules/${id}`);
-      await loadRules();
-      toast.success("Rule deleted");
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete rule");
-    }
+  function handleDeleteRule(rule: CategoryRule) {
+    removeWithUndo(rule, setRules, {
+      message: `Rule ${rule.keyword} deleted`,
+      commit: () => api.delete(`/category-rules/${rule.id}`),
+      errorMessage: "Failed to delete rule",
+    });
   }
 
   return (
@@ -227,7 +226,7 @@ export default function CategoriesPage() {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  <Button variant="ghost" size="sm" aria-label={`Delete ${category.name}`} onClick={() => handleDelete(category.id)}>
+                  <Button variant="ghost" size="sm" aria-label={`Delete ${category.name}`} onClick={() => handleDelete(category)}>
                     Delete
                   </Button>
                 </TableCell>
@@ -328,7 +327,7 @@ export default function CategoriesPage() {
                     <TableCell className="font-medium whitespace-normal">{rule.keyword}</TableCell>
                     <TableCell className="whitespace-normal">{rule.categoryName}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="sm" aria-label={`Delete rule ${rule.keyword}`} onClick={() => handleDeleteRule(rule.id)}>
+                      <Button variant="ghost" size="sm" aria-label={`Delete rule ${rule.keyword}`} onClick={() => handleDeleteRule(rule)}>
                         Delete
                       </Button>
                     </TableCell>
