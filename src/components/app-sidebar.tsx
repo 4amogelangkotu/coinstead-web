@@ -68,24 +68,26 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {links.map((link) => {
-                const Icon = link.icon;
-                const isActive = pathname.startsWith(link.href);
-                return (
-                  <SidebarMenuItem key={link.href}>
-                    <SidebarMenuButton
-                      render={<Link href={link.href} />}
-                      isActive={isActive}
-                      className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
-                    >
-                      <Icon />
-                      <span>{link.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
+            <nav aria-label="Main">
+              <SidebarMenu>
+                {links.map((link) => {
+                  const Icon = link.icon;
+                  const isActive = pathname.startsWith(link.href);
+                  return (
+                    <SidebarMenuItem key={link.href}>
+                      <SidebarMenuButton
+                        render={<Link href={link.href} />}
+                        isActive={isActive}
+                        className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
+                      >
+                        <Icon />
+                        <span>{link.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </nav>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

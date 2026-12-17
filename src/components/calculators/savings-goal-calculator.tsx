@@ -61,11 +61,11 @@ export function SavingsGoalCalculator() {
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="goal-amount">Goal amount</Label>
-            <Input id="goal-amount" type="number" min="0" step="0.01" value={goal} onChange={(e) => setGoal(e.target.value)} />
+            <Input id="goal-amount" type="number" inputMode="decimal" min="0" step="0.01" value={goal} onChange={(e) => setGoal(e.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="goal-current">Current savings</Label>
-            <Input id="goal-current" type="number" min="0" step="0.01" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <Input id="goal-current" type="number" inputMode="decimal" min="0" step="0.01" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="goal-date">Target date</Label>
@@ -73,7 +73,7 @@ export function SavingsGoalCalculator() {
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="goal-rate">Expected annual return (%)</Label>
-            <Input id="goal-rate" type="number" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
+            <Input id="goal-rate" type="number" inputMode="decimal" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
           </div>
         </CardContent>
       </Card>

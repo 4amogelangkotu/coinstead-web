@@ -7,6 +7,7 @@ import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { isLiabilityAccountType } from "@/lib/accounts";
 import { cn } from "@/lib/utils";
 import type { Account, AccountType } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -137,9 +138,9 @@ export default function AccountsPage() {
                 <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. TFG Account" />
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Type</Label>
+                <Label htmlFor="account-type">Type</Label>
                 <Select value={type} onValueChange={(v) => setType(v as AccountType)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="account-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -183,6 +184,7 @@ export default function AccountsPage() {
                     <Input
                       id="credit-limit"
                       type="number"
+                      inputMode="decimal"
                       step="0.01"
                       min="0"
                       placeholder="Optional"
@@ -195,6 +197,7 @@ export default function AccountsPage() {
                     <Input
                       id="min-payment"
                       type="number"
+                      inputMode="decimal"
                       step="0.01"
                       min="0"
                       placeholder="Optional"
@@ -207,6 +210,7 @@ export default function AccountsPage() {
                     <Input
                       id="due-day"
                       type="number"
+                      inputMode="numeric"
                       step="1"
                       min="1"
                       max="31"
@@ -220,6 +224,7 @@ export default function AccountsPage() {
                     <Input
                       id="interest-rate"
                       type="number"
+                      inputMode="decimal"
                       step="0.01"
                       min="0"
                       placeholder="Optional"
@@ -240,7 +245,7 @@ export default function AccountsPage() {
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <LoadingState variant="cards" />
       ) : accounts.length === 0 ? (
         <p className="text-muted-foreground">No accounts yet.</p>
       ) : (
@@ -259,10 +264,10 @@ export default function AccountsPage() {
                       </div>
                     </div>
                     <div className="flex items-center">
-                      <Button variant="ghost" size="sm" onClick={() => openEditDialog(account)}>
+                      <Button variant="ghost" size="sm" aria-label={`Edit ${account.name}`} onClick={() => openEditDialog(account)}>
                         Edit
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => handleDelete(account.id)}>
+                      <Button variant="ghost" size="sm" aria-label={`Delete ${account.name}`} onClick={() => handleDelete(account.id)}>
                         Delete
                       </Button>
                     </div>

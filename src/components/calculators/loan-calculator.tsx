@@ -73,15 +73,15 @@ export function LoanCalculator() {
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <div className="flex flex-col gap-2">
             <Label htmlFor="loan-amount">Loan amount</Label>
-            <Input id="loan-amount" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input id="loan-amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="loan-rate">Interest rate (% per year)</Label>
-            <Input id="loan-rate" type="number" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
+            <Input id="loan-rate" type="number" inputMode="decimal" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="loan-years">Term (years)</Label>
-            <Input id="loan-years" type="number" min="0" step="0.5" value={years} onChange={(e) => setYears(e.target.value)} />
+            <Input id="loan-years" type="number" inputMode="decimal" min="0" step="0.5" value={years} onChange={(e) => setYears(e.target.value)} />
           </div>
         </CardContent>
       </Card>

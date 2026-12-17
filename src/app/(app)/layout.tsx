@@ -6,6 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
+import { LoadingState } from "@/components/loading-state";
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -32,12 +33,27 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!loading && !user) router.replace("/login");
   }, [loading, user, router]);
 
-  if (loading || !user) return null;
+  if (loading || !user) {
+    return (
+      <div className="flex flex-1 flex-col">
+        <div className="h-14 shrink-0 border-b" />
+        <div className="w-full flex-1 px-4 py-6 sm:px-6">
+          <LoadingState />
+        </div>
+      </div>
+    );
+  }
 
   const title = Object.entries(PAGE_TITLES).find(([href]) => pathname.startsWith(href))?.[1] ?? "Coinstead";
 
   return (
     <SidebarProvider>
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-lg bg-background px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-3 focus:ring-ring/50"
+      >
+        Skip to content
+      </a>
       <AppSidebar />
       <SidebarInset>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
@@ -45,7 +61,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Separator orientation="vertical" className="h-4" />
           <span className="text-sm font-medium">{title}</span>
         </header>
-        <main className="w-full flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-6 outline-none sm:px-6">{children}</main>
       </SidebarInset>
     </SidebarProvider>
   );

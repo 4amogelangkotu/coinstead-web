@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import type { Category, CategoryRule, CategoryType } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -172,9 +173,9 @@ export default function CategoriesPage() {
                 <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Type</Label>
+                <Label htmlFor="category-form-type">Type</Label>
                 <Select value={type} onValueChange={(v) => setType(v as CategoryType)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="category-form-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -197,7 +198,7 @@ export default function CategoriesPage() {
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <LoadingState />
       ) : (
         <Table>
           <TableHeader>
@@ -226,7 +227,7 @@ export default function CategoriesPage() {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  <Button variant="ghost" size="sm" onClick={() => handleDelete(category.id)}>
+                  <Button variant="ghost" size="sm" aria-label={`Delete ${category.name}`} onClick={() => handleDelete(category.id)}>
                     Delete
                   </Button>
                 </TableCell>
@@ -285,9 +286,9 @@ export default function CategoriesPage() {
               />
             </div>
             <div className="flex flex-1 flex-col gap-2">
-              <Label>Category</Label>
+              <Label htmlFor="rule-category">Category</Label>
               <Select value={ruleCategoryId} onValueChange={(v) => setRuleCategoryId(v ?? "")} required>
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="rule-category" className="w-full">
                   <SelectValue placeholder="Select category">
                     {(value: string | null) => (value ? categoryName(value) : "Select category")}
                   </SelectValue>
@@ -307,7 +308,7 @@ export default function CategoriesPage() {
           </form>
 
           {rulesLoading ? (
-            <p className="text-sm text-muted-foreground">Loading...</p>
+            <LoadingState />
           ) : (
             <Table>
               <TableHeader>
@@ -327,7 +328,7 @@ export default function CategoriesPage() {
                     <TableCell className="font-medium">{rule.keyword}</TableCell>
                     <TableCell>{rule.categoryName}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="sm" onClick={() => handleDeleteRule(rule.id)}>
+                      <Button variant="ghost" size="sm" aria-label={`Delete rule ${rule.keyword}`} onClick={() => handleDeleteRule(rule.id)}>
                         Delete
                       </Button>
                     </TableCell>

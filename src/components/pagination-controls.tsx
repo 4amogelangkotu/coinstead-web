@@ -36,7 +36,7 @@ export function PaginationControls({
             if (v) onPageSizeChange(Number(v));
           }}
         >
-          <SelectTrigger size="sm">
+          <SelectTrigger size="sm" aria-label="Rows per page">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
