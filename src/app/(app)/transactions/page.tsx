@@ -27,6 +27,7 @@ import { SortableTableHead, type SortDirection } from "@/components/sortable-tab
 import { DetailRow, DetailsSheet, MobileList, MobileListRow } from "@/components/mobile-list";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SlidersHorizontal } from "lucide-react";
+import { clearQuickAdd, isQuickAddPending, onQuickAdd } from "@/lib/quick-add";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 const CREATABLE_TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
@@ -38,7 +39,7 @@ export default function TransactionsPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(isQuickAddPending);
   const [submitting, setSubmitting] = useState(false);
 
   const [pageNumber, setPageNumber] = useState(1);
@@ -155,6 +156,16 @@ export default function TransactionsPage() {
     Promise.all([api.get<Account[]>("/accounts").then(setAccounts), api.get<Category[]>("/categories").then(setCategories)]).catch(
       (err) => toast.error(err instanceof ApiClientError ? err.message : "Failed to load accounts/categories")
     );
+  }, []);
+
+  // The phone tab bar's Add button opens the New transaction dialog: on arrival, when it
+  // brought us here (the initial state above), or while this page is already open.
+  useEffect(() => {
+    clearQuickAdd();
+    return onQuickAdd(() => {
+      clearQuickAdd();
+      setOpen(true);
+    });
   }, []);
 
   useEffect(() => {
