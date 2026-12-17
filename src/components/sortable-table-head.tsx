@@ -28,7 +28,10 @@ export function SortableTableHead({
   const Icon = isActive ? (direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
 
   return (
-    <TableHead className={className}>
+    <TableHead
+      className={className}
+      aria-sort={isActive ? (direction === "asc" ? "ascending" : "descending") : "none"}
+    >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
@@ -39,7 +42,7 @@ export function SortableTableHead({
         )}
       >
         {children}
-        <Icon className={cn("size-3.5", !isActive && "opacity-40")} />
+        <Icon aria-hidden className={cn("size-3.5", !isActive && "opacity-40")} />
       </button>
     </TableHead>
   );

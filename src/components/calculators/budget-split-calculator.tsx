@@ -49,23 +49,24 @@ export function BudgetSplitCalculator() {
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:max-w-xs">
             <Label htmlFor="budget-income">Monthly income</Label>
-            <Input id="budget-income" type="number" min="0" step="0.01" value={income} onChange={(e) => setIncome(e.target.value)} />
+            <Input id="budget-income" type="number" inputMode="decimal" min="0" step="0.01" value={income} onChange={(e) => setIncome(e.target.value)} />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="needs-pct">Needs %</Label>
-              <Input id="needs-pct" type="number" min="0" max="100" value={needsPct} onChange={(e) => setNeedsPct(e.target.value)} />
+              <Input id="needs-pct" type="number" inputMode="numeric" min="0" max="100" value={needsPct} onChange={(e) => setNeedsPct(e.target.value)} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="wants-pct">Wants %</Label>
-              <Input id="wants-pct" type="number" min="0" max="100" value={wantsPct} onChange={(e) => setWantsPct(e.target.value)} />
+              <Input id="wants-pct" type="number" inputMode="numeric" min="0" max="100" value={wantsPct} onChange={(e) => setWantsPct(e.target.value)} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="savings-pct">Savings %</Label>
               <Input
                 id="savings-pct"
                 type="number"
+                inputMode="numeric"
                 min="0"
                 max="100"
                 value={savingsPct}

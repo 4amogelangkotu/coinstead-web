@@ -120,9 +120,9 @@ export default function ImportPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:max-w-xs">
-            <Label>Account</Label>
+            <Label htmlFor="import-account">Account</Label>
             <Select value={accountId} onValueChange={(v) => setAccountId(v ?? "")} required>
-              <SelectTrigger>
+              <SelectTrigger id="import-account">
                 <SelectValue placeholder="Select account">
                   {(value: string | null) =>
                     value ? accounts.find((a) => a.id === value)?.name : "Select account"
@@ -155,9 +155,9 @@ export default function ImportPage() {
           </div>
 
           <div className="flex flex-col gap-2 sm:max-w-xs">
-            <Label>Parsing method</Label>
+            <Label htmlFor="import-parsing-method">Parsing method</Label>
             <Select value={method} onValueChange={(v) => setMethod((v ?? "auto") as StatementParseMethod)}>
-              <SelectTrigger>
+              <SelectTrigger id="import-parsing-method">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -7,6 +7,7 @@ import { ListChecks, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api-client";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import type { ShoppingList } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,37 +103,51 @@ export default function ShoppingListsPage() {
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <LoadingState variant="cards" />
       ) : lists.length === 0 ? (
         <p className="text-muted-foreground">No shopping lists yet.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {pagination.pageItems.map((list) => (
-            <Link key={list.id} href={`/shopping/${list.id}`} className="block">
-              <Card className="h-full transition-colors hover:border-primary/40">
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between text-base">
-                    <span className="flex items-center gap-2">
-                      <ListChecks className="size-4 text-muted-foreground" />
+            // The list name is the link; its ::after stretches over the whole card so the
+            // card stays tappable, while the delete button sits above it, outside the link.
+            <Card
+              key={list.id}
+              className="relative h-full transition-colors focus-within:border-primary/40 hover:border-primary/40"
+            >
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-base">
+                  <span className="flex items-center gap-2">
+                    <ListChecks className="size-4 text-muted-foreground" />
+                    <Link
+                      href={`/shopping/${list.id}`}
+                      className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                    >
                       {list.name}
-                    </span>
-                    <Button variant="ghost" size="icon" onClick={(e) => handleDelete(e, list.id)}>
-                      <Trash2 />
-                    </Button>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-1">
-                  <p className="text-sm text-muted-foreground">
-                    {list.itemCount === 0
-                      ? "No items yet"
-                      : `${list.checkedCount} of ${list.itemCount} checked off`}
-                  </p>
-                  {list.estimatedTotal > 0 && (
-                    <p className="text-sm font-medium">{formatCurrency(list.estimatedTotal)} estimated</p>
-                  )}
-                </CardContent>
-              </Card>
-            </Link>
+                    </Link>
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="relative z-10"
+                    aria-label={`Delete ${list.name}`}
+                    onClick={(e) => handleDelete(e, list.id)}
+                  >
+                    <Trash2 />
+                  </Button>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-1">
+                <p className="text-sm text-muted-foreground">
+                  {list.itemCount === 0
+                    ? "No items yet"
+                    : `${list.checkedCount} of ${list.itemCount} checked off`}
+                </p>
+                {list.estimatedTotal > 0 && (
+                  <p className="text-sm font-medium">{formatCurrency(list.estimatedTotal)} estimated</p>
+                )}
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}
