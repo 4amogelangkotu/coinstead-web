@@ -9,6 +9,8 @@ import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { amountError, useFormErrors } from "@/lib/form-errors";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Amount } from "@/components/amount";
@@ -43,6 +45,12 @@ export default function RecurringPage() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const errors = useFormErrors({
+    account: "recurring-account",
+    toAccount: "recurring-to-account",
+    amount: "amount",
+    nextRunDate: "nextRunDate",
+  });
   const [running, setRunning] = useState(false);
 
   const [accountId, setAccountId] = useState("");
@@ -112,6 +120,13 @@ export default function RecurringPage() {
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
+    const invalid = errors.report({
+      account: accountId ? undefined : isTransfer ? "Choose the account to move money from." : "Choose an account.",
+      toAccount: isTransfer && !toAccountId ? "Choose the account to move money to." : undefined,
+      amount: amountError(amount),
+      nextRunDate: nextRunDate ? undefined : "Choose the date of the first transaction.",
+    });
+    if (invalid) return;
     setSubmitting(true);
     try {
       await api.post("/recurring-transactions", {
@@ -130,7 +145,11 @@ export default function RecurringPage() {
       await loadRecurring();
       toast.success("Recurring transaction created");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to create recurring transaction");
+      errors.setFormError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Couldn't create the recurring transaction. Check your connection and try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -172,13 +191,19 @@ export default function RecurringPage() {
           <Button variant="outline" onClick={handleRunDue} disabled={running}>
             {running ? "Running..." : "Run due now"}
           </Button>
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog
+            open={open}
+            onOpenChange={(next) => {
+              setOpen(next);
+              if (!next) errors.reset();
+            }}
+          >
             <DialogTrigger render={<Button disabled={accounts.length === 0} />}>New recurring</DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>New recurring transaction</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleCreate} className="flex flex-col gap-4">
+              <form onSubmit={handleCreate} noValidate className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="recurring-type">Type</Label>
                   <Select value={type} onValueChange={(v) => setType(v as TransactionType)}>
@@ -200,11 +225,12 @@ export default function RecurringPage() {
                     value={accountId}
                     onValueChange={(v) => {
                       setAccountId(v ?? "");
+                      errors.clear("account");
                       if (v === toAccountId) setToAccountId("");
                     }}
                     required
                   >
-                    <SelectTrigger id="recurring-account">
+                    <SelectTrigger {...errors.fieldProps("account")}>
                       <SelectValue placeholder="Select account">
                         {(value: string | null) => (value ? accountName(value) : "Select account")}
                       </SelectValue>
@@ -217,12 +243,20 @@ export default function RecurringPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <FieldError fieldId="recurring-account">{errors.fieldErrors.account}</FieldError>
                 </div>
                 {isTransfer ? (
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="recurring-to-account">To account</Label>
-                    <Select value={toAccountId} onValueChange={(v) => setToAccountId(v ?? "")} required>
-                      <SelectTrigger id="recurring-to-account">
+                    <Select
+                      value={toAccountId}
+                      onValueChange={(v) => {
+                        setToAccountId(v ?? "");
+                        errors.clear("toAccount");
+                      }}
+                      required
+                    >
+                      <SelectTrigger {...errors.fieldProps("toAccount")}>
                         <SelectValue placeholder="Select destination">
                           {(value: string | null) => (value ? accountName(value) : "Select destination")}
                         </SelectValue>
@@ -237,6 +271,7 @@ export default function RecurringPage() {
                           ))}
                       </SelectContent>
                     </Select>
+                    <FieldError fieldId="recurring-to-account">{errors.fieldErrors.toAccount}</FieldError>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -260,15 +295,19 @@ export default function RecurringPage() {
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="amount">Amount</Label>
                   <Input
-                    id="amount"
+                    {...errors.fieldProps("amount")}
                     type="number"
                     inputMode="decimal"
                     step="0.01"
                     min="0.01"
                     required
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      errors.clear("amount");
+                    }}
                   />
+                  <FieldError fieldId="amount">{errors.fieldErrors.amount}</FieldError>
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="description">Description</Label>
@@ -292,15 +331,20 @@ export default function RecurringPage() {
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="nextRunDate">Next run date</Label>
                   <Input
-                    id="nextRunDate"
+                    {...errors.fieldProps("nextRunDate")}
                     type="date"
                     required
                     value={nextRunDate}
-                    onChange={(e) => setNextRunDate(e.target.value)}
+                    onChange={(e) => {
+                      setNextRunDate(e.target.value);
+                      errors.clear("nextRunDate");
+                    }}
                   />
+                  <FieldError fieldId="nextRunDate">{errors.fieldErrors.nextRunDate}</FieldError>
                 </div>
+                <FormError>{errors.formError}</FormError>
                 <DialogFooter>
-                  <Button type="submit" disabled={submitting || !accountId || !nextRunDate || (isTransfer && !toAccountId)}>
+                  <Button type="submit" disabled={submitting}>
                     {submitting ? "Creating..." : "Create"}
                   </Button>
                 </DialogFooter>

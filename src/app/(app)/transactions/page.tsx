@@ -30,18 +30,12 @@ import { SlidersHorizontal } from "lucide-react";
 import { clearQuickAdd, isQuickAddPending, onQuickAdd } from "@/lib/quick-add";
 import { deleteWithUndo, reinsert } from "@/lib/undo-delete";
 import { FieldError, FormError } from "@/components/ui/field-error";
-import { useFormErrors } from "@/lib/form-errors";
+import { amountError, useFormErrors } from "@/lib/form-errors";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 const CREATABLE_TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
 
 const PAGE_SIZES = [25, 50, 100];
-
-function amountError(value: string) {
-  if (!value.trim()) return "Enter an amount.";
-  if (!(Number(value) > 0)) return "Enter an amount greater than 0.";
-  return undefined;
-}
 
 export default function TransactionsPage() {
   const [page, setPage] = useState<TransactionPage | null>(null);
