@@ -8,6 +8,8 @@ import { useAuth } from "@/context/auth-context";
 import type { User } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { requiredError, useFormErrors } from "@/lib/form-errors";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -16,22 +18,26 @@ export default function ProfilePage() {
   const [signingOut, setSigningOut] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
   const [savingName, setSavingName] = useState(false);
+  const nameErrors = useFormErrors({ name: "name" });
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
+  const passwordErrors = useFormErrors({ current: "current-password", next: "new-password", confirm: "confirm-password" });
 
   async function handleSaveName(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (nameErrors.report({ name: requiredError(name, "Enter your name.") })) return;
     setSavingName(true);
     try {
       const updated = await api.patch<User>("/users/me", { name: name.trim() });
       updateUser(updated);
       toast.success("Profile updated");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to update profile");
+      nameErrors.setFormError(
+        err instanceof ApiClientError ? err.message : "Couldn't save your name. Check your connection and try again."
+      );
     } finally {
       setSavingName(false);
     }
@@ -39,10 +45,20 @@ export default function ProfilePage() {
 
   async function handleChangePassword(e: FormEvent) {
     e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      toast.error("New passwords don't match");
-      return;
-    }
+    const invalid = passwordErrors.report({
+      current: currentPassword ? undefined : "Enter your current password.",
+      next: !newPassword
+        ? "Choose a new password."
+        : newPassword.length < 8
+          ? `Use at least 8 characters. This one has ${newPassword.length}.`
+          : undefined,
+      confirm: !confirmPassword
+        ? "Enter the new password again."
+        : confirmPassword !== newPassword
+          ? "This doesn't match the new password."
+          : undefined,
+    });
+    if (invalid) return;
     setChangingPassword(true);
     try {
       // Changing the password signs out every session; this tab carries on with the fresh token.
@@ -53,7 +69,12 @@ export default function ProfilePage() {
       setConfirmPassword("");
       toast.success("Password changed. Other devices have been signed out.");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to change password");
+      // 400: the current password is wrong.
+      if (err instanceof ApiClientError && err.status === 400) passwordErrors.report({ current: `${err.message}.` });
+      else
+        passwordErrors.setFormError(
+          err instanceof ApiClientError ? err.message : "Couldn't change your password. Check your connection and try again."
+        );
     } finally {
       setChangingPassword(false);
     }
@@ -88,14 +109,25 @@ export default function ProfilePage() {
             <Label>Member since</Label>
             <p className="text-sm text-muted-foreground">{user?.createdAt ? formatDate(user.createdAt) : "-"}</p>
           </div>
-          <form onSubmit={handleSaveName} className="flex flex-col gap-2">
+          <form onSubmit={handleSaveName} noValidate className="flex flex-col gap-2">
             <Label htmlFor="name">Name</Label>
             <div className="flex gap-2">
-              <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+              <Input
+                {...nameErrors.fieldProps("name")}
+                autoComplete="name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  nameErrors.clear("name");
+                }}
+                required
+              />
               <Button type="submit" disabled={savingName || name.trim() === user?.name}>
                 {savingName ? "Saving..." : "Save"}
               </Button>
             </div>
+            <FieldError fieldId="name">{nameErrors.fieldErrors.name}</FieldError>
+            <FormError>{nameErrors.formError}</FormError>
           </form>
         </CardContent>
       </Card>
@@ -106,42 +138,55 @@ export default function ProfilePage() {
           <CardDescription>Choose a new password with at least 8 characters.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
+          <form onSubmit={handleChangePassword} noValidate className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="current-password">Current password</Label>
               <Input
-                id="current-password"
+                {...passwordErrors.fieldProps("current")}
                 type="password"
                 autoComplete="current-password"
                 required
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  passwordErrors.clear("current");
+                }}
               />
+              <FieldError fieldId="current-password">{passwordErrors.fieldErrors.current}</FieldError>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="new-password">New password</Label>
               <Input
-                id="new-password"
+                {...passwordErrors.fieldProps("next")}
                 type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  passwordErrors.clear("next");
+                }}
               />
+              <FieldError fieldId="new-password">{passwordErrors.fieldErrors.next}</FieldError>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="confirm-password">Confirm new password</Label>
               <Input
-                id="confirm-password"
+                {...passwordErrors.fieldProps("confirm")}
                 type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  passwordErrors.clear("confirm");
+                }}
               />
+              <FieldError fieldId="confirm-password">{passwordErrors.fieldErrors.confirm}</FieldError>
             </div>
+            <FormError>{passwordErrors.formError}</FormError>
             <div>
               <Button type="submit" disabled={changingPassword}>
                 {changingPassword ? "Changing..." : "Change password"}

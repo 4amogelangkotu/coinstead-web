@@ -10,6 +10,8 @@ import type { Account, AccountType } from "@/lib/types";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { amountError, requiredError, useFormErrors, wholeNumberError } from "@/lib/form-errors";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,6 +29,13 @@ export default function AccountsPage() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const errors = useFormErrors({
+    name: "name",
+    creditLimit: "credit-limit",
+    minimumPayment: "min-payment",
+    paymentDueDay: "due-day",
+    interestRate: "interest-rate",
+  });
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
 
   const [name, setName] = useState("");
@@ -56,6 +65,7 @@ export default function AccountsPage() {
     setMinimumPayment("");
     setPaymentDueDay("");
     setInterestRate("");
+    errors.reset();
     setOpen(true);
   }
 
@@ -68,11 +78,23 @@ export default function AccountsPage() {
     setMinimumPayment(account.minimumPayment ?? "");
     setPaymentDueDay(account.paymentDueDay != null ? String(account.paymentDueDay) : "");
     setInterestRate(account.interestRate ?? "");
+    errors.reset();
     setOpen(true);
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const invalid = errors.report({
+      name: requiredError(name, "Enter a name for the account."),
+      ...(isLiability && {
+        creditLimit: amountError(creditLimit, { optional: true, allowZero: true }),
+        minimumPayment: amountError(minimumPayment, { optional: true, allowZero: true }),
+        paymentDueDay: wholeNumberError(paymentDueDay, 1, 31),
+        interestRate: amountError(interestRate, { optional: true, allowZero: true }),
+      }),
+    });
+    if (invalid) return;
+
     setSubmitting(true);
     try {
       if (editingAccount) {
@@ -100,7 +122,9 @@ export default function AccountsPage() {
       setOpen(false);
       await loadAccounts();
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to save account");
+      errors.setFormError(
+        err instanceof ApiClientError ? err.message : "Couldn't save the account. Check your connection and try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -148,10 +172,20 @@ export default function AccountsPage() {
             <DialogHeader>
               <DialogTitle>{editingAccount ? "Edit account" : "New account"}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. TFG Account" />
+                <Input
+                  {...errors.fieldProps("name")}
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    errors.clear("name");
+                  }}
+                  placeholder="e.g. TFG Account"
+                />
+                <FieldError fieldId="name">{errors.fieldErrors.name}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="account-type">Type</Label>
@@ -198,33 +232,41 @@ export default function AccountsPage() {
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="credit-limit">Credit limit</Label>
                     <Input
-                      id="credit-limit"
+                      {...errors.fieldProps("creditLimit")}
                       type="number"
                       inputMode="decimal"
                       step="0.01"
                       min="0"
                       placeholder="Optional"
                       value={creditLimit}
-                      onChange={(e) => setCreditLimit(e.target.value)}
+                      onChange={(e) => {
+                        setCreditLimit(e.target.value);
+                        errors.clear("creditLimit");
+                      }}
                     />
+                    <FieldError fieldId="credit-limit">{errors.fieldErrors.creditLimit}</FieldError>
                   </div>
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="min-payment">Minimum payment</Label>
                     <Input
-                      id="min-payment"
+                      {...errors.fieldProps("minimumPayment")}
                       type="number"
                       inputMode="decimal"
                       step="0.01"
                       min="0"
                       placeholder="Optional"
                       value={minimumPayment}
-                      onChange={(e) => setMinimumPayment(e.target.value)}
+                      onChange={(e) => {
+                        setMinimumPayment(e.target.value);
+                        errors.clear("minimumPayment");
+                      }}
                     />
+                    <FieldError fieldId="min-payment">{errors.fieldErrors.minimumPayment}</FieldError>
                   </div>
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="due-day">Payment due day</Label>
                     <Input
-                      id="due-day"
+                      {...errors.fieldProps("paymentDueDay")}
                       type="number"
                       inputMode="numeric"
                       step="1"
@@ -232,26 +274,35 @@ export default function AccountsPage() {
                       max="31"
                       placeholder="e.g. 25"
                       value={paymentDueDay}
-                      onChange={(e) => setPaymentDueDay(e.target.value)}
+                      onChange={(e) => {
+                        setPaymentDueDay(e.target.value);
+                        errors.clear("paymentDueDay");
+                      }}
                     />
+                    <FieldError fieldId="due-day">{errors.fieldErrors.paymentDueDay}</FieldError>
                   </div>
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="interest-rate">Interest rate %</Label>
                     <Input
-                      id="interest-rate"
+                      {...errors.fieldProps("interestRate")}
                       type="number"
                       inputMode="decimal"
                       step="0.01"
                       min="0"
                       placeholder="Optional"
                       value={interestRate}
-                      onChange={(e) => setInterestRate(e.target.value)}
+                      onChange={(e) => {
+                        setInterestRate(e.target.value);
+                        errors.clear("interestRate");
+                      }}
                     />
+                    <FieldError fieldId="interest-rate">{errors.fieldErrors.interestRate}</FieldError>
                   </div>
                 </div>
               )}
+              <FormError>{errors.formError}</FormError>
               <DialogFooter>
-                <Button type="submit" disabled={submitting || !name.trim()}>
+                <Button type="submit" disabled={submitting}>
                   {submitting ? "Saving..." : editingAccount ? "Save changes" : "Create"}
                 </Button>
               </DialogFooter>

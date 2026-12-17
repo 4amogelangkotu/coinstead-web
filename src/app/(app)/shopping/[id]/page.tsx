@@ -12,6 +12,8 @@ import { deleteWithUndo, reinsert } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { amountError, requiredError, useFormErrors } from "@/lib/form-errors";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -34,10 +36,12 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
   const [itemName, setItemName] = useState("");
   const [itemPrice, setItemPrice] = useState("");
   const [addingItem, setAddingItem] = useState(false);
+  const itemErrors = useFormErrors({ name: "item-name", price: "item-price" });
 
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
+  const renameErrors = useFormErrors({ name: "rename-value" });
 
   function loadList() {
     return api.get<ShoppingList>(`/shopping-lists/${id}`).then(setList);
@@ -55,7 +59,11 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
 
   async function handleAddItem(e: FormEvent) {
     e.preventDefault();
-    if (!itemName.trim()) return;
+    const invalid = itemErrors.report({
+      name: requiredError(itemName, "Enter an item."),
+      price: amountError(itemPrice, { optional: true, allowZero: true }),
+    });
+    if (invalid) return;
     setAddingItem(true);
     try {
       const updated = await api.post<ShoppingList>(`/shopping-lists/${id}/items`, {
@@ -66,7 +74,9 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
       setItemName("");
       setItemPrice("");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to add item");
+      itemErrors.setFormError(
+        err instanceof ApiClientError ? err.message : "Couldn't add the item. Check your connection and try again."
+      );
     } finally {
       setAddingItem(false);
     }
@@ -113,7 +123,7 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
 
   async function handleRename(e: FormEvent) {
     e.preventDefault();
-    if (!renameValue.trim()) return;
+    if (renameErrors.report({ name: requiredError(renameValue, "Enter a name for the list.") })) return;
     setRenaming(true);
     try {
       const updated = await api.patch<ShoppingList>(`/shopping-lists/${id}`, { name: renameValue.trim() });
@@ -121,7 +131,9 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
       setRenameOpen(false);
       toast.success("List renamed");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to rename list");
+      renameErrors.setFormError(
+        err instanceof ApiClientError ? err.message : "Couldn't rename the list. Check your connection and try again."
+      );
     } finally {
       setRenaming(false);
     }
@@ -152,6 +164,7 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
           onOpenChange={(o) => {
             setRenameOpen(o);
             if (o) setRenameValue(list.name);
+            else renameErrors.reset();
           }}
         >
           <DialogTrigger render={<Button variant="ghost" size="icon" aria-label="Rename list" />}>
@@ -161,13 +174,24 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
             <DialogHeader>
               <DialogTitle>Rename list</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleRename} className="flex flex-col gap-4">
+            <form onSubmit={handleRename} noValidate className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="rename-value">Name</Label>
-                <Input id="rename-value" required autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
+                <Input
+                  {...renameErrors.fieldProps("name")}
+                  required
+                  autoFocus
+                  value={renameValue}
+                  onChange={(e) => {
+                    setRenameValue(e.target.value);
+                    renameErrors.clear("name");
+                  }}
+                />
+                <FieldError fieldId="rename-value">{renameErrors.fieldErrors.name}</FieldError>
               </div>
+              <FormError>{renameErrors.formError}</FormError>
               <DialogFooter>
-                <Button type="submit" disabled={renaming || !renameValue.trim()}>
+                <Button type="submit" disabled={renaming}>
                   {renaming ? "Saving..." : "Save"}
                 </Button>
               </DialogFooter>
@@ -176,27 +200,42 @@ export default function ShoppingListDetailPage({ params }: { params: Promise<{ i
         </Dialog>
       </div>
 
-      <form onSubmit={handleAddItem} className="flex gap-2">
-        <Input
-          placeholder="Add an item..."
-          value={itemName}
-          onChange={(e) => setItemName(e.target.value)}
-          className="flex-1"
-          autoFocus
-        />
-        <Input
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          placeholder="Price"
-          value={itemPrice}
-          onChange={(e) => setItemPrice(e.target.value)}
-          className="w-24"
-        />
-        <Button type="submit" disabled={addingItem || !itemName.trim()}>
-          Add
-        </Button>
+      <form onSubmit={handleAddItem} noValidate className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          <Input
+            {...itemErrors.fieldProps("name")}
+            aria-label="Item"
+            placeholder="Add an item..."
+            value={itemName}
+            onChange={(e) => {
+              setItemName(e.target.value);
+              itemErrors.clear("name");
+            }}
+            className="flex-1"
+            autoFocus
+          />
+          <Input
+            {...itemErrors.fieldProps("price")}
+            aria-label="Estimated price (optional)"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0"
+            placeholder="Price"
+            value={itemPrice}
+            onChange={(e) => {
+              setItemPrice(e.target.value);
+              itemErrors.clear("price");
+            }}
+            className="w-24"
+          />
+          <Button type="submit" disabled={addingItem}>
+            Add
+          </Button>
+        </div>
+        <FieldError fieldId="item-name">{itemErrors.fieldErrors.name}</FieldError>
+        <FieldError fieldId="item-price">{itemErrors.fieldErrors.price}</FieldError>
+        <FormError>{itemErrors.formError}</FormError>
       </form>
 
       {list.items.length === 0 ? (
