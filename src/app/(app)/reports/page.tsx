@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MobileList, MobileListRow } from "@/components/mobile-list";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SpendByCategoryChart } from "@/components/charts/spend-by-category-chart";
@@ -166,37 +167,58 @@ export default function ReportsPage() {
           <CardTitle>Monthly summary</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Month</TableHead>
-                <TableHead className="text-right">Income</TableHead>
-                <TableHead className="text-right">Expense</TableHead>
-                <TableHead className="text-right">Net</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {monthlySummary.map((m) => (
-                <TableRow key={m.month}>
-                  <TableCell>{m.month}</TableCell>
-                  <TableCell className="text-right text-primary">{formatCurrency(m.income)}</TableCell>
-                  <TableCell className="text-right text-destructive">{formatCurrency(m.expense)}</TableCell>
-                  <TableCell
-                    className={cn("text-right font-medium", m.net < 0 ? "text-destructive" : "text-primary")}
-                  >
+          <MobileList label="Monthly summary" empty="No data in this range.">
+            {monthlySummary.map((m) => (
+              <MobileListRow
+                key={m.month}
+                title={m.month}
+                trailing={
+                  <span className={cn("font-medium tabular-nums", m.net < 0 ? "text-destructive" : "text-primary")}>
                     {formatCurrency(m.net)}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {monthlySummary.length === 0 && (
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">net</span>
+                  </span>
+                }
+              >
+                <div className="flex justify-between gap-3 text-sm tabular-nums">
+                  <span className="text-primary">{formatCurrency(m.income)} in</span>
+                  <span className="text-destructive">{formatCurrency(m.expense)} out</span>
+                </div>
+              </MobileListRow>
+            ))}
+          </MobileList>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
-                    No data in this range.
-                  </TableCell>
+                  <TableHead>Month</TableHead>
+                  <TableHead className="text-right">Income</TableHead>
+                  <TableHead className="text-right">Expense</TableHead>
+                  <TableHead className="text-right">Net</TableHead>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {monthlySummary.map((m) => (
+                  <TableRow key={m.month}>
+                    <TableCell>{m.month}</TableCell>
+                    <TableCell className="text-right text-primary">{formatCurrency(m.income)}</TableCell>
+                    <TableCell className="text-right text-destructive">{formatCurrency(m.expense)}</TableCell>
+                    <TableCell
+                      className={cn("text-right font-medium", m.net < 0 ? "text-destructive" : "text-primary")}
+                    >
+                      {formatCurrency(m.net)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {monthlySummary.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">
+                      No data in this range.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>
