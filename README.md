@@ -2,7 +2,7 @@
 
 The web app for Coinstead, a household money app: accounts and transfers, transactions, budgets, savings goals, recurring bills, shopping lists, reports, and bank statement import. It runs on top of [coinstead-api](https://github.com/4amogelangkotu/coinstead-api), which holds the data and the business rules.
 
-Live at **https://coinstead-web.vercel.app**.
+Live at **https://coinstead-web.vercel.app**. For the full project write-up (why it was built, how the import, scheduling and security work, and more screenshots), see [Coinstead on my portfolio](https://agkotu-portfolio-2w4s.vercel.app/project/coinstead).
 
 ![Coinstead dashboard: net worth, income and spending this month, budget progress and recent transactions](docs/dashboard.webp)
 
