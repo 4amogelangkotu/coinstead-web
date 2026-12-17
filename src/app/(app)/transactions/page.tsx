@@ -25,6 +25,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PaginationControls } from "@/components/pagination-controls";
 import { SortableTableHead, type SortDirection } from "@/components/sortable-table-head";
 import { DetailRow, DetailsSheet, MobileList, MobileListRow } from "@/components/mobile-list";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SlidersHorizontal } from "lucide-react";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 const CREATABLE_TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
@@ -91,6 +93,10 @@ export default function TransactionsPage() {
     }
     setPageNumber(1);
   }
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // Filters in the phone sheet that are set; search stays outside it, so it is not counted.
+  const activeFilterCount = [filterAccountId, filterCategoryId, filterType, dateFrom, dateTo].filter(Boolean).length;
 
   const hasActiveFilters =
     !!searchInput || !!filterAccountId || !!filterCategoryId || !!filterType || !!dateFrom || !!dateTo;
@@ -250,6 +256,132 @@ export default function TransactionsPage() {
   }
 
   const totalPages = page ? Math.max(1, Math.ceil(page.total / page.pageSize)) : 1;
+
+  // The filters other than search. Inline from md up; on phones they sit in a bottom
+  // sheet, stacked with visible labels (`inSheet`), behind a Filters button.
+  function renderFilterControls(inSheet: boolean) {
+    const field = (id: string, label: string, control: React.ReactNode) =>
+      inSheet ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={id}>{label}</Label>
+          {control}
+        </div>
+      ) : (
+        control
+      );
+    const triggerProps = (id: string, label: string) =>
+      inSheet ? { id, className: "w-full" } : { size: "sm" as const, "aria-label": label };
+    const dateProps = (id: string, label: string) =>
+      inSheet ? { id } : { "aria-label": label, className: "md:w-40" };
+    const suffix = inSheet ? "-sheet" : "";
+
+    return (
+      <>
+        {field(
+          `filter-account${suffix}`,
+          "Account",
+          <Select
+            value={filterAccountId}
+            onValueChange={(v) => {
+              setFilterAccountId(v ?? "");
+              setPageNumber(1);
+            }}
+          >
+            <SelectTrigger {...triggerProps(`filter-account${suffix}`, "Filter by account")}>
+              <SelectValue>{(value: string | null) => (value ? accountName(value) : "All accounts")}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All accounts</SelectItem>
+              {accounts.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {field(
+          `filter-category${suffix}`,
+          "Category",
+          <Select
+            value={filterCategoryId}
+            onValueChange={(v) => {
+              setFilterCategoryId(v ?? "");
+              setPageNumber(1);
+            }}
+          >
+            <SelectTrigger {...triggerProps(`filter-category${suffix}`, "Filter by category")}>
+              <SelectValue>{(value: string | null) => (value ? categoryName(value) : "All categories")}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All categories</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {field(
+          `filter-type${suffix}`,
+          "Type",
+          <Select
+            value={filterType}
+            onValueChange={(v) => {
+              setFilterType((v as TransactionType | "") ?? "");
+              setPageNumber(1);
+            }}
+          >
+            <SelectTrigger {...triggerProps(`filter-type${suffix}`, "Filter by type")}>
+              <SelectValue>{(value: string | null) => value || "All types"}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All types</SelectItem>
+              {TRANSACTION_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <div className={inSheet ? "grid grid-cols-2 gap-3" : "contents"}>
+          {field(
+            `filter-from${suffix}`,
+            "From",
+            <Input
+              type="date"
+              {...dateProps(`filter-from${suffix}`, "From date")}
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setPageNumber(1);
+              }}
+            />
+          )}
+          {field(
+            `filter-to${suffix}`,
+            "To",
+            <Input
+              type="date"
+              {...dateProps(`filter-to${suffix}`, "To date")}
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPageNumber(1);
+              }}
+            />
+          )}
+        </div>
+        {hasActiveFilters && (
+          <Button variant={inSheet ? "outline" : "ghost"} size={inSheet ? "default" : "sm"} onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -411,97 +543,49 @@ export default function TransactionsPage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <Input
-          placeholder="Search description..."
-          aria-label="Search descriptions"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          className="sm:w-56"
-        />
-        <Select
-          value={filterAccountId}
-          onValueChange={(v) => {
-            setFilterAccountId(v ?? "");
-            setPageNumber(1);
-          }}
-        >
-          <SelectTrigger size="sm" aria-label="Filter by account">
-            <SelectValue>{(value: string | null) => (value ? accountName(value) : "All accounts")}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All accounts</SelectItem>
-            {accounts.map((a) => (
-              <SelectItem key={a.id} value={a.id}>
-                {a.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={filterCategoryId}
-          onValueChange={(v) => {
-            setFilterCategoryId(v ?? "");
-            setPageNumber(1);
-          }}
-        >
-          <SelectTrigger size="sm" aria-label="Filter by category">
-            <SelectValue>{(value: string | null) => (value ? categoryName(value) : "All categories")}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All categories</SelectItem>
-            {categories.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={filterType}
-          onValueChange={(v) => {
-            setFilterType((v as TransactionType | "") ?? "");
-            setPageNumber(1);
-          }}
-        >
-          <SelectTrigger size="sm" aria-label="Filter by type">
-            <SelectValue>{(value: string | null) => value || "All types"}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All types</SelectItem>
-            {TRANSACTION_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Input
-          type="date"
-          aria-label="From date"
-          value={dateFrom}
-          onChange={(e) => {
-            setDateFrom(e.target.value);
-            setPageNumber(1);
-          }}
-          className="sm:w-40"
-        />
-        <Input
-          type="date"
-          aria-label="To date"
-          value={dateTo}
-          onChange={(e) => {
-            setDateTo(e.target.value);
-            setPageNumber(1);
-          }}
-          className="sm:w-40"
-        />
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
-            Clear filters
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
+        <div className="flex gap-2 md:contents">
+          <Input
+            placeholder="Search description..."
+            aria-label="Search descriptions"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="md:w-56"
+          />
+          <Button
+            variant="outline"
+            className="shrink-0 md:hidden"
+            onClick={() => setFiltersOpen(true)}
+            aria-label={activeFilterCount ? `Filters, ${activeFilterCount} active` : "Filters"}
+          >
+            <SlidersHorizontal />
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-xs leading-5 text-primary-foreground">
+                {activeFilterCount}
+              </span>
+            )}
           </Button>
-        )}
+        </div>
+        <div className="hidden md:contents">{renderFilterControls(false)}</div>
       </div>
+
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
+        >
+          <SheetHeader>
+            <SheetTitle>Filter transactions</SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4">
+            {renderFilterControls(true)}
+            <Button className="w-full" onClick={() => setFiltersOpen(false)}>
+              Show {page ? `${page.total} ` : ""}transaction{page?.total === 1 ? "" : "s"}
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {loading ? (
         <LoadingState />
