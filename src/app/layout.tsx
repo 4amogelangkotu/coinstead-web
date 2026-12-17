@@ -22,6 +22,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Lets the phone tab bar reach the bottom edge and pad itself with env(safe-area-inset-bottom).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f9f9f7" },
     { media: "(prefers-color-scheme: dark)", color: "#0d0d0d" },

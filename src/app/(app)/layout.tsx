@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { LoadingState } from "@/components/loading-state";
+import { MobileTabBar } from "@/components/mobile-tab-bar";
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -57,11 +58,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <SidebarInset>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <SidebarTrigger />
-          <Separator orientation="vertical" className="h-4" />
+          {/* On phones the tab bar's More button opens the sidebar instead. */}
+          <SidebarTrigger className="hidden md:inline-flex" />
+          <Separator orientation="vertical" className="hidden h-4 md:block" />
           <span className="text-sm font-medium">{title}</span>
         </header>
-        <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-6 outline-none sm:px-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 md:pb-6">
+          {children}
+        </main>
+        <MobileTabBar />
       </SidebarInset>
     </SidebarProvider>
   );

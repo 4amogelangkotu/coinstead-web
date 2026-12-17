@@ -144,3 +144,11 @@
     @apply font-sans;
   }
 }
+
+/* Keep toasts clear of the phone tab bar (components/mobile-tab-bar.tsx) while it is shown. */
+@media (width < 48rem) {
+  body:has([data-mobile-tab-bar]) [data-sonner-toaster][data-y-position="bottom"] {
+    --offset-bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+    --mobile-offset-bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+  }
+}
