@@ -215,7 +215,7 @@ export default function CategoriesPage() {
           <TableBody>
             {categoryPagination.pageItems.map((category) => (
               <TableRow key={category.id}>
-                <TableCell className="font-medium">{category.name}</TableCell>
+                <TableCell className="font-medium whitespace-normal">{category.name}</TableCell>
                 <TableCell>
                   <Badge variant={category.type === "EXPENSE" ? "destructive" : "success"}>
                     {category.type === "EXPENSE" ? (
@@ -325,8 +325,8 @@ export default function CategoriesPage() {
               <TableBody>
                 {rulePagination.pageItems.map((rule) => (
                   <TableRow key={rule.id}>
-                    <TableCell className="font-medium">{rule.keyword}</TableCell>
-                    <TableCell>{rule.categoryName}</TableCell>
+                    <TableCell className="font-medium whitespace-normal">{rule.keyword}</TableCell>
+                    <TableCell className="whitespace-normal">{rule.categoryName}</TableCell>
                     <TableCell>
                       <Button variant="ghost" size="sm" aria-label={`Delete rule ${rule.keyword}`} onClick={() => handleDeleteRule(rule.id)}>
                         Delete

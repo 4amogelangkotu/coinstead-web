@@ -24,6 +24,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaginationControls } from "@/components/pagination-controls";
 import { SortableTableHead, type SortDirection } from "@/components/sortable-table-head";
+import { DetailRow, DetailsSheet, MobileList, MobileListRow } from "@/components/mobile-list";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 const CREATABLE_TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
@@ -51,6 +52,35 @@ export default function TransactionsPage() {
 
   const [sortBy, setSortBy] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
+
+  // The transaction open in the phone details sheet. Kept as an id so the sheet
+  // shows the row as it stands after a category change.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = page?.items.find((item) => item.id === selectedId) ?? null;
+
+  // Phones have no column headers to sort by, so they get these presets instead.
+  const mobileSortValue =
+    !sortBy || (sortBy === "date" && sortDir === "desc")
+      ? "newest"
+      : sortBy === "date"
+        ? "oldest"
+        : sortBy === "amount"
+          ? `amount-${sortDir}`
+          : "column";
+
+  function applyMobileSort(value: string) {
+    const presets: Record<string, [string | null, SortDirection]> = {
+      newest: [null, "desc"],
+      oldest: ["date", "asc"],
+      "amount-desc": ["amount", "desc"],
+      "amount-asc": ["amount", "asc"],
+    };
+    const preset = presets[value];
+    if (!preset) return;
+    setSortBy(preset[0]);
+    setSortDir(preset[1]);
+    setPageNumber(1);
+  }
 
   function toggleSort(key: string) {
     if (sortBy === key) {
@@ -208,6 +238,7 @@ export default function TransactionsPage() {
   async function handleDelete(t: Transaction) {
     try {
       await api.delete(`/transactions/${t.id}`);
+      setSelectedId(null);
       const isLastItemOnPage = page?.items.length === 1 && pageNumber > 1;
       const targetPage = isLastItemOnPage ? pageNumber - 1 : pageNumber;
       if (targetPage === pageNumber) await loadTransactions(targetPage, pageSize);
@@ -475,90 +506,171 @@ export default function TransactionsPage() {
       {loading ? (
         <LoadingState />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <SortableTableHead sortKey="date" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
-                Date
-              </SortableTableHead>
-              <SortableTableHead sortKey="description" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
-                Description
-              </SortableTableHead>
-              <SortableTableHead sortKey="account" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
-                Account
-              </SortableTableHead>
-              <SortableTableHead sortKey="category" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
-                Category
-              </SortableTableHead>
-              <SortableTableHead sortKey="type" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
-                Type
-              </SortableTableHead>
-              <SortableTableHead
-                sortKey="amount"
-                activeKey={sortBy}
-                direction={sortDir}
-                onSort={toggleSort}
-                className="text-right"
-                align="right"
-              >
-                Amount
-              </SortableTableHead>
-              <TableHead className="w-0" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {page?.items.map((t) => (
-              <TableRow key={t.id}>
-                <TableCell>{formatDate(t.date)}</TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <TransactionTypeIcon type={t.type} className="size-7" />
-                    <span>{t.description || "-"}</span>
+        <>
+          <div className="flex flex-col gap-3 md:hidden">
+            <Select value={mobileSortValue} onValueChange={(v) => v && applyMobileSort(v)}>
+              <SelectTrigger size="sm" aria-label="Sort transactions" className="self-end">
+                <SelectValue>
+                  {(value: string | null) =>
+                    ({
+                      newest: "Newest first",
+                      oldest: "Oldest first",
+                      "amount-desc": "Largest amount first",
+                      "amount-asc": "Smallest amount first",
+                    })[value ?? ""] ?? "Sorted by column"
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest first</SelectItem>
+                <SelectItem value="oldest">Oldest first</SelectItem>
+                <SelectItem value="amount-desc">Largest amount first</SelectItem>
+                <SelectItem value="amount-asc">Smallest amount first</SelectItem>
+              </SelectContent>
+            </Select>
+            <MobileList
+              label="Transactions"
+              empty={hasActiveFilters ? "No transactions match your filters." : "No transactions yet."}
+            >
+              {page?.items.map((t) => (
+                <MobileListRow
+                  key={t.id}
+                  leading={<TransactionTypeIcon type={t.type} />}
+                  title={t.description || "-"}
+                  subtitle={`${formatDate(t.date)} · ${categoryName(t.categoryId)}`}
+                  trailing={<Amount value={t.amount} type={t.type} transferDirection={t.transferDirection} />}
+                  onOpen={() => setSelectedId(t.id)}
+                />
+              ))}
+            </MobileList>
+            <DetailsSheet
+              open={!!selected}
+              onOpenChange={(isOpen) => !isOpen && setSelectedId(null)}
+              title={selected?.description || "Transaction"}
+              description={selected ? formatDate(selected.date) : undefined}
+            >
+              {selected && (
+                <>
+                  <DetailRow label="Amount">
+                    <Amount value={selected.amount} type={selected.type} transferDirection={selected.transferDirection} />
+                  </DetailRow>
+                  <DetailRow label="Type">
+                    <TransactionTypeBadge type={selected.type} />
+                  </DetailRow>
+                  <DetailRow label="Account">{accountName(selected.accountId)}</DetailRow>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="tx-detail-category">Category</Label>
+                    <Select
+                      value={selected.categoryId ?? ""}
+                      onValueChange={(v) => handleCategoryChange(selected, v || null)}
+                    >
+                      <SelectTrigger id="tx-detail-category" className="w-full">
+                        <SelectValue>{(value: string | null) => categoryName(value)}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Uncategorized</SelectItem>
+                        {categories.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                </TableCell>
-                <TableCell>{accountName(t.accountId)}</TableCell>
-                <TableCell>
-                  <Select value={t.categoryId ?? ""} onValueChange={(v) => handleCategoryChange(t, v || null)}>
-                    <SelectTrigger size="sm" aria-label={`Category for ${t.description || "transaction"}`}>
-                      <SelectValue>{(value: string | null) => (value ? categoryName(value) : "Uncategorized")}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">Uncategorized</SelectItem>
-                      {categories.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </TableCell>
-                <TableCell>
-                  <TransactionTypeBadge type={t.type} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Amount value={t.amount} type={t.type} transferDirection={t.transferDirection} />
-                </TableCell>
-                <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete ${t.description || "transaction"} from ${formatDate(t.date)}`}
-                    onClick={() => handleDelete(t)}
-                  >
-                    Delete
+                  <Button variant="destructive" className="w-full" onClick={() => handleDelete(selected)}>
+                    Delete transaction
                   </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-            {page?.items.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center text-muted-foreground">
-                  {hasActiveFilters ? "No transactions match your filters." : "No transactions yet."}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+                </>
+              )}
+            </DetailsSheet>
+          </div>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <SortableTableHead sortKey="date" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                    Date
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="description" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                    Description
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="account" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                    Account
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="category" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                    Category
+                  </SortableTableHead>
+                  <SortableTableHead sortKey="type" activeKey={sortBy} direction={sortDir} onSort={toggleSort}>
+                    Type
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="amount"
+                    activeKey={sortBy}
+                    direction={sortDir}
+                    onSort={toggleSort}
+                    className="text-right"
+                    align="right"
+                  >
+                    Amount
+                  </SortableTableHead>
+                  <TableHead className="w-0" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page?.items.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell>{formatDate(t.date)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <TransactionTypeIcon type={t.type} className="size-7" />
+                        <span>{t.description || "-"}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>{accountName(t.accountId)}</TableCell>
+                    <TableCell>
+                      <Select value={t.categoryId ?? ""} onValueChange={(v) => handleCategoryChange(t, v || null)}>
+                        <SelectTrigger size="sm" aria-label={`Category for ${t.description || "transaction"}`}>
+                          <SelectValue>{(value: string | null) => (value ? categoryName(value) : "Uncategorized")}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">Uncategorized</SelectItem>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell>
+                      <TransactionTypeBadge type={t.type} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Amount value={t.amount} type={t.type} transferDirection={t.transferDirection} />
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete ${t.description || "transaction"} from ${formatDate(t.date)}`}
+                        onClick={() => handleDelete(t)}
+                      >
+                        Delete
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {page?.items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground">
+                      {hasActiveFilters ? "No transactions match your filters." : "No transactions yet."}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
 
       {page && (
