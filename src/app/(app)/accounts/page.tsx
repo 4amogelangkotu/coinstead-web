@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AccountTypeIcon, ACCOUNT_TYPE_LABELS } from "@/components/account-type-icon";
 import { PaginationControls } from "@/components/pagination-controls";
@@ -106,13 +106,29 @@ export default function AccountsPage() {
     }
   }
 
-  async function handleDelete(id: string) {
+  // Deleting an account also deletes its transactions, the savings goals that use it and
+  // recurring transactions to or from it, so it asks first instead of offering Undo.
+  const [deleting, setDeleting] = useState<Account | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+
+  function confirmDelete(account: Account) {
+    setDeleting(account);
+    setConfirmOpen(true);
+  }
+
+  async function handleDelete() {
+    if (!deleting) return;
+    setDeleteSubmitting(true);
     try {
-      await api.delete(`/accounts/${id}`);
+      await api.delete(`/accounts/${deleting.id}`);
+      setConfirmOpen(false);
       await loadAccounts();
       toast.success("Account deleted");
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Failed to delete account");
+    } finally {
+      setDeleteSubmitting(false);
     }
   }
 
@@ -267,7 +283,7 @@ export default function AccountsPage() {
                       <Button variant="ghost" size="sm" aria-label={`Edit ${account.name}`} onClick={() => openEditDialog(account)}>
                         Edit
                       </Button>
-                      <Button variant="ghost" size="sm" aria-label={`Delete ${account.name}`} onClick={() => handleDelete(account.id)}>
+                      <Button variant="ghost" size="sm" aria-label={`Delete ${account.name}`} onClick={() => confirmDelete(account)}>
                         Delete
                       </Button>
                     </div>
@@ -314,6 +330,26 @@ export default function AccountsPage() {
         onPageSizeChange={pagination.setPageSize}
         pageSizeOptions={[9, 18, 36]}
       />
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {deleting?.name}?</DialogTitle>
+            <DialogDescription>
+              This also deletes every transaction in this account, the savings goals that use it, and recurring
+              transactions to or from it. This can&apos;t be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleteSubmitting}>
+              {deleteSubmitting ? "Deleting..." : "Delete account"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Account, SavingsGoal } from "@/lib/types";
+import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,14 +109,12 @@ export default function SavingsPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    try {
-      await api.delete(`/savings-goals/${id}`);
-      await loadGoals();
-      toast.success("Savings goal deleted");
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete savings goal");
-    }
+  function handleDelete(goal: SavingsGoal) {
+    removeWithUndo(goal, setGoals, {
+      message: `${goal.name} deleted`,
+      commit: () => api.delete(`/savings-goals/${goal.id}`),
+      errorMessage: "Failed to delete savings goal",
+    });
   }
 
   return (
@@ -208,7 +207,7 @@ export default function SavingsPage() {
                     <Button variant="ghost" size="sm" aria-label={`Allocate to ${goal.name}`} onClick={() => openAllocate(goal)}>
                       Allocate
                     </Button>
-                    <Button variant="ghost" size="sm" aria-label={`Delete ${goal.name}`} onClick={() => handleDelete(goal.id)}>
+                    <Button variant="ghost" size="sm" aria-label={`Delete ${goal.name}`} onClick={() => handleDelete(goal)}>
                       Delete
                     </Button>
                   </span>

@@ -7,6 +7,7 @@ import { ListChecks, Trash2 } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api-client";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import type { ShoppingList } from "@/lib/types";
+import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,16 +59,14 @@ export default function ShoppingListsPage() {
     }
   }
 
-  async function handleDelete(e: MouseEvent, id: string) {
+  function handleDelete(e: MouseEvent, list: ShoppingList) {
     e.preventDefault();
     e.stopPropagation();
-    try {
-      await api.delete(`/shopping-lists/${id}`);
-      await loadLists();
-      toast.success("Shopping list deleted");
-    } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to delete shopping list");
-    }
+    removeWithUndo(list, setLists, {
+      message: `${list.name} deleted`,
+      commit: () => api.delete(`/shopping-lists/${list.id}`),
+      errorMessage: "Failed to delete shopping list",
+    });
   }
 
   return (
@@ -131,7 +130,7 @@ export default function ShoppingListsPage() {
                     size="icon"
                     className="relative z-10"
                     aria-label={`Delete ${list.name}`}
-                    onClick={(e) => handleDelete(e, list.id)}
+                    onClick={(e) => handleDelete(e, list)}
                   >
                     <Trash2 />
                   </Button>
