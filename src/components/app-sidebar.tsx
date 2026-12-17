@@ -48,6 +48,10 @@ const links = [
   { href: "/reports", label: "Reports", icon: BarChart3 },
 ];
 
+// Taller than the shadcn default (h-8, text-sm, 16px icons), so items are easier to read and hit.
+const ITEM_CLASS =
+  "h-10 gap-3 text-[15px] [&_svg]:size-[18px] data-active:bg-primary/10 data-active:font-medium data-active:text-primary";
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
@@ -78,7 +82,7 @@ export function AppSidebar() {
                       <SidebarMenuButton
                         render={<Link href={link.href} />}
                         isActive={isActive}
-                        className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
+                        className={ITEM_CLASS}
                       >
                         <Icon />
                         <span>{link.label}</span>
@@ -100,7 +104,7 @@ export function AppSidebar() {
             <SidebarMenuButton
               render={<Link href="/profile" />}
               isActive={pathname.startsWith("/profile")}
-              className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
+              className={ITEM_CLASS}
             >
               <UserRound />
               <span>Profile</span>
@@ -110,14 +114,14 @@ export function AppSidebar() {
             <SidebarMenuButton
               render={<Link href="/settings" />}
               isActive={pathname.startsWith("/settings")}
-              className="data-active:bg-primary/10 data-active:font-medium data-active:text-primary"
+              className={ITEM_CLASS}
             >
               <Settings />
               <span>Settings</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={logout}>
+            <SidebarMenuButton onClick={logout} className={ITEM_CLASS}>
               <LogOut />
               <span>Log out</span>
             </SidebarMenuButton>
