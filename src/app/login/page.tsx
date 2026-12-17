@@ -3,14 +3,15 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldError, FormError } from "@/components/ui/field-error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandMark } from "@/components/brand-mark";
 import { useAuth } from "@/context/auth-context";
 import { ApiClientError } from "@/lib/api-client";
+import { looksLikeEmail, useFormErrors } from "@/lib/form-errors";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -18,15 +19,26 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const errors = useFormErrors({ email: "email", password: "password" });
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const invalid = errors.report({
+      email: !email.trim()
+        ? "Enter your email address."
+        : !looksLikeEmail(email)
+          ? "Enter an email address like name@example.com."
+          : undefined,
+      password: password ? undefined : "Enter your password.",
+    });
+    if (invalid) return;
+
     setSubmitting(true);
     try {
       await login(email, password);
       router.push("/dashboard");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to log in");
+      errors.setFormError(err instanceof ApiClientError ? err.message : "Couldn't log in. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -47,29 +59,38 @@ export default function LoginPage() {
           <CardDescription>Log in to your budgeting dashboard</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Email</Label>
               <Input
-                id="email"
+                {...errors.fieldProps("email")}
                 type="email"
                 autoComplete="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  errors.clear("email");
+                }}
               />
+              <FieldError fieldId="email">{errors.fieldErrors.email}</FieldError>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="password">Password</Label>
               <Input
-                id="password"
+                {...errors.fieldProps("password")}
                 type="password"
                 autoComplete="current-password"
                 required
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  errors.clear("password");
+                }}
               />
+              <FieldError fieldId="password">{errors.fieldErrors.password}</FieldError>
             </div>
+            <FormError>{errors.formError}</FormError>
             <Button type="submit" disabled={submitting} className="w-full">
               {submitting ? "Logging in..." : "Log in"}
             </Button>

@@ -3,14 +3,18 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldError, FormError } from "@/components/ui/field-error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandMark } from "@/components/brand-mark";
 import { useAuth } from "@/context/auth-context";
 import { ApiClientError } from "@/lib/api-client";
+import { looksLikeEmail, useFormErrors } from "@/lib/form-errors";
+
+const MIN_PASSWORD = 8;
+const EMAIL_TAKEN = "An account with this email already exists.";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -19,15 +23,38 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const errors = useFormErrors({ name: "name", email: "email", password: "password" });
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const invalid = errors.report({
+      name: name.trim() ? undefined : "Enter your name.",
+      email: !email.trim()
+        ? "Enter your email address."
+        : !looksLikeEmail(email)
+          ? "Enter an email address like name@example.com."
+          : undefined,
+      password: !password
+        ? "Choose a password."
+        : password.length < MIN_PASSWORD
+          ? `Use at least ${MIN_PASSWORD} characters. This one has ${password.length}.`
+          : undefined,
+    });
+    if (invalid) return;
+
     setSubmitting(true);
     try {
       await register(email, password, name);
       router.push("/dashboard");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to register");
+      if (err instanceof ApiClientError && err.status === 409) {
+        // The one error that belongs to a field: the email is taken.
+        errors.report({ email: EMAIL_TAKEN });
+      } else {
+        errors.setFormError(
+          err instanceof ApiClientError ? err.message : "Couldn't create your account. Check your connection and try again."
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -48,34 +75,69 @@ export default function RegisterPage() {
           <CardDescription>Start tracking your budget</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="name">Name</Label>
-              <Input id="name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
+              <Input
+                {...errors.fieldProps("name")}
+                autoComplete="name"
+                required
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  errors.clear("name");
+                }}
+              />
+              <FieldError fieldId="name">{errors.fieldErrors.name}</FieldError>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Email</Label>
               <Input
-                id="email"
+                {...errors.fieldProps("email")}
                 type="email"
                 autoComplete="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  errors.clear("email");
+                }}
               />
+              <FieldError fieldId="email">
+                {errors.fieldErrors.email}
+                {errors.fieldErrors.email === EMAIL_TAKEN && (
+                  <>
+                    {" "}
+                    <Link href="/login" className="underline">
+                      Log in instead
+                    </Link>
+                  </>
+                )}
+              </FieldError>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="password">Password</Label>
               <Input
-                id="password"
+                {...errors.fieldProps("password", errors.fieldErrors.password ? undefined : "password-hint")}
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={8}
+                minLength={MIN_PASSWORD}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  errors.clear("password");
+                }}
               />
+              {errors.fieldErrors.password ? (
+                <FieldError fieldId="password">{errors.fieldErrors.password}</FieldError>
+              ) : (
+                <p id="password-hint" className="text-sm text-muted-foreground">
+                  At least {MIN_PASSWORD} characters.
+                </p>
+              )}
             </div>
+            <FormError>{errors.formError}</FormError>
             <Button type="submit" disabled={submitting} className="w-full">
               {submitting ? "Creating account..." : "Register"}
             </Button>

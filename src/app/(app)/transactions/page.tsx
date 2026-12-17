@@ -29,11 +29,19 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { SlidersHorizontal } from "lucide-react";
 import { clearQuickAdd, isQuickAddPending, onQuickAdd } from "@/lib/quick-add";
 import { deleteWithUndo, reinsert } from "@/lib/undo-delete";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { useFormErrors } from "@/lib/form-errors";
 
 const TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE", "TRANSFER"];
 const CREATABLE_TRANSACTION_TYPES: TransactionType[] = ["INCOME", "EXPENSE"];
 
 const PAGE_SIZES = [25, 50, 100];
+
+function amountError(value: string) {
+  if (!value.trim()) return "Enter an amount.";
+  if (!(Number(value) > 0)) return "Enter an amount greater than 0.";
+  return undefined;
+}
 
 export default function TransactionsPage() {
   const [page, setPage] = useState<TransactionPage | null>(null);
@@ -42,6 +50,8 @@ export default function TransactionsPage() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(isQuickAddPending);
   const [submitting, setSubmitting] = useState(false);
+  const createErrors = useFormErrors({ account: "tx-account", amount: "amount" });
+  const transferErrors = useFormErrors({ from: "tx-from-account", to: "tx-to-account", amount: "transfer-amount" });
 
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -186,6 +196,11 @@ export default function TransactionsPage() {
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
+    const invalid = createErrors.report({
+      account: accountId ? undefined : "Choose an account.",
+      amount: amountError(amount),
+    });
+    if (invalid) return;
     setSubmitting(true);
     try {
       await api.post("/transactions", {
@@ -202,7 +217,9 @@ export default function TransactionsPage() {
       else setPageNumber(1);
       toast.success("Transaction added");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to add transaction");
+      createErrors.setFormError(
+        err instanceof ApiClientError ? err.message : "Couldn't add the transaction. Check your connection and try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -210,10 +227,16 @@ export default function TransactionsPage() {
 
   async function handleTransfer(e: FormEvent) {
     e.preventDefault();
-    if (fromAccountId === toAccountId) {
-      toast.error("Choose two different accounts");
-      return;
-    }
+    const invalid = transferErrors.report({
+      from: fromAccountId ? undefined : "Choose the account to move money from.",
+      to: !toAccountId
+        ? "Choose the account to move money to."
+        : toAccountId === fromAccountId
+          ? "Choose a different account from the one you're moving money from."
+          : undefined,
+      amount: amountError(transferAmount),
+    });
+    if (invalid) return;
     setTransferSubmitting(true);
     try {
       await api.post("/transactions/transfer", {
@@ -231,7 +254,9 @@ export default function TransactionsPage() {
       else setPageNumber(1);
       toast.success("Transfer complete");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to transfer");
+      transferErrors.setFormError(
+        err instanceof ApiClientError ? err.message : "Couldn't make the transfer. Check your connection and try again."
+      );
     } finally {
       setTransferSubmitting(false);
     }
@@ -415,17 +440,31 @@ export default function TransactionsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Transactions</h1>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+          <Dialog
+            open={transferOpen}
+            onOpenChange={(next) => {
+              setTransferOpen(next);
+              if (!next) transferErrors.reset();
+            }}
+          >
             <DialogTrigger render={<Button variant="outline" disabled={accounts.length < 2} />}>Transfer</DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Transfer between accounts</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleTransfer} className="flex flex-col gap-4">
+              <form onSubmit={handleTransfer} noValidate className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="tx-from-account">From account</Label>
-                  <Select value={fromAccountId} onValueChange={(v) => setFromAccountId(v ?? "")} required>
-                    <SelectTrigger id="tx-from-account">
+                  <Select
+                    value={fromAccountId}
+                    onValueChange={(v) => {
+                      setFromAccountId(v ?? "");
+                      transferErrors.clear("from");
+                      transferErrors.clear("to");
+                    }}
+                    required
+                  >
+                    <SelectTrigger {...transferErrors.fieldProps("from")}>
                       <SelectValue placeholder="Select account">
                         {(value: string | null) => (value ? accountName(value) : "Select account")}
                       </SelectValue>
@@ -438,11 +477,19 @@ export default function TransactionsPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <FieldError fieldId="tx-from-account">{transferErrors.fieldErrors.from}</FieldError>
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="tx-to-account">To account</Label>
-                  <Select value={toAccountId} onValueChange={(v) => setToAccountId(v ?? "")} required>
-                    <SelectTrigger id="tx-to-account">
+                  <Select
+                    value={toAccountId}
+                    onValueChange={(v) => {
+                      setToAccountId(v ?? "");
+                      transferErrors.clear("to");
+                    }}
+                    required
+                  >
+                    <SelectTrigger {...transferErrors.fieldProps("to")}>
                       <SelectValue placeholder="Select account">
                         {(value: string | null) => (value ? accountName(value) : "Select account")}
                       </SelectValue>
@@ -455,19 +502,24 @@ export default function TransactionsPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <FieldError fieldId="tx-to-account">{transferErrors.fieldErrors.to}</FieldError>
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="transfer-amount">Amount</Label>
                   <Input
-                    id="transfer-amount"
+                    {...transferErrors.fieldProps("amount")}
                     type="number"
                     inputMode="decimal"
                     step="0.01"
                     min="0.01"
                     required
                     value={transferAmount}
-                    onChange={(e) => setTransferAmount(e.target.value)}
+                    onChange={(e) => {
+                      setTransferAmount(e.target.value);
+                      transferErrors.clear("amount");
+                    }}
                   />
+                  <FieldError fieldId="transfer-amount">{transferErrors.fieldErrors.amount}</FieldError>
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="transfer-description">Description</Label>
@@ -478,25 +530,39 @@ export default function TransactionsPage() {
                     onChange={(e) => setTransferDescription(e.target.value)}
                   />
                 </div>
+                <FormError>{transferErrors.formError}</FormError>
                 <DialogFooter>
-                  <Button type="submit" disabled={transferSubmitting || !fromAccountId || !toAccountId || fromAccountId === toAccountId}>
+                  <Button type="submit" disabled={transferSubmitting}>
                     {transferSubmitting ? "Transferring..." : "Transfer"}
                   </Button>
                 </DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog
+            open={open}
+            onOpenChange={(next) => {
+              setOpen(next);
+              if (!next) createErrors.reset();
+            }}
+          >
           <DialogTrigger render={<Button disabled={accounts.length === 0} />}>New transaction</DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>New transaction</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="flex flex-col gap-4">
+            <form onSubmit={handleCreate} noValidate className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="tx-account">Account</Label>
-                <Select value={accountId} onValueChange={(v) => setAccountId(v ?? "")} required>
-                  <SelectTrigger id="tx-account">
+                <Select
+                  value={accountId}
+                  onValueChange={(v) => {
+                    setAccountId(v ?? "");
+                    createErrors.clear("account");
+                  }}
+                  required
+                >
+                  <SelectTrigger {...createErrors.fieldProps("account")}>
                     <SelectValue placeholder="Select account">
                       {(value: string | null) => (value ? accountName(value) : "Select account")}
                     </SelectValue>
@@ -509,6 +575,7 @@ export default function TransactionsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                <FieldError fieldId="tx-account">{createErrors.fieldErrors.account}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="tx-category">Category</Label>
@@ -545,22 +612,27 @@ export default function TransactionsPage() {
               <div className="flex flex-col gap-2">
                 <Label htmlFor="amount">Amount</Label>
                 <Input
-                  id="amount"
+                  {...createErrors.fieldProps("amount")}
                   type="number"
                   inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   required
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    createErrors.clear("amount");
+                  }}
                 />
+                <FieldError fieldId="amount">{createErrors.fieldErrors.amount}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="description">Description</Label>
                 <Input id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
+              <FormError>{createErrors.formError}</FormError>
               <DialogFooter>
-                <Button type="submit" disabled={submitting || !accountId}>
+                <Button type="submit" disabled={submitting}>
                   {submitting ? "Adding..." : "Add transaction"}
                 </Button>
               </DialogFooter>
