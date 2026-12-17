@@ -41,7 +41,9 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
           <BrandMark className="mb-2" />
-          <CardTitle>Welcome back</CardTitle>
+          <CardTitle>
+            <h1>Welcome back</h1>
+          </CardTitle>
           <CardDescription>Log in to your budgeting dashboard</CardDescription>
         </CardHeader>
         <CardContent>
@@ -51,6 +53,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -61,6 +64,7 @@ export default function LoginPage() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

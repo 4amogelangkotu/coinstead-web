@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import type { Account, Category, RecurringFrequency, RecurringTransaction, RunRecurringResult, TransactionType } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -172,9 +173,9 @@ export default function RecurringPage() {
               </DialogHeader>
               <form onSubmit={handleCreate} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                  <Label>Type</Label>
+                  <Label htmlFor="recurring-type">Type</Label>
                   <Select value={type} onValueChange={(v) => setType(v as TransactionType)}>
-                    <SelectTrigger>
+                    <SelectTrigger id="recurring-type">
                       <SelectValue>{(value: TransactionType) => TYPE_LABELS[value]}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -187,7 +188,7 @@ export default function RecurringPage() {
                   </Select>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label>{isTransfer ? "From account" : "Account"}</Label>
+                  <Label htmlFor="recurring-account">{isTransfer ? "From account" : "Account"}</Label>
                   <Select
                     value={accountId}
                     onValueChange={(v) => {
@@ -196,7 +197,7 @@ export default function RecurringPage() {
                     }}
                     required
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="recurring-account">
                       <SelectValue placeholder="Select account">
                         {(value: string | null) => (value ? accountName(value) : "Select account")}
                       </SelectValue>
@@ -212,9 +213,9 @@ export default function RecurringPage() {
                 </div>
                 {isTransfer ? (
                   <div className="flex flex-col gap-2">
-                    <Label>To account</Label>
+                    <Label htmlFor="recurring-to-account">To account</Label>
                     <Select value={toAccountId} onValueChange={(v) => setToAccountId(v ?? "")} required>
-                      <SelectTrigger>
+                      <SelectTrigger id="recurring-to-account">
                         <SelectValue placeholder="Select destination">
                           {(value: string | null) => (value ? accountName(value) : "Select destination")}
                         </SelectValue>
@@ -232,9 +233,9 @@ export default function RecurringPage() {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    <Label>Category</Label>
+                    <Label htmlFor="recurring-category">Category</Label>
                     <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")}>
-                      <SelectTrigger>
+                      <SelectTrigger id="recurring-category">
                         <SelectValue placeholder="Uncategorized">
                           {(value: string | null) => categoryName(value)}
                         </SelectValue>
@@ -254,6 +255,7 @@ export default function RecurringPage() {
                   <Input
                     id="amount"
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     min="0.01"
                     required
@@ -266,9 +268,9 @@ export default function RecurringPage() {
                   <Input id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label>Frequency</Label>
+                  <Label htmlFor="recurring-frequency">Frequency</Label>
                   <Select value={frequency} onValueChange={(v) => setFrequency(v as RecurringFrequency)}>
-                    <SelectTrigger>
+                    <SelectTrigger id="recurring-frequency">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -302,7 +304,7 @@ export default function RecurringPage() {
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <LoadingState />
       ) : (
         <Table>
           <TableHeader>
@@ -354,7 +356,7 @@ export default function RecurringPage() {
                 <TableCell>{r.frequency}</TableCell>
                 <TableCell>{formatDate(r.nextRunDate)}</TableCell>
                 <TableCell>
-                  <Button variant="ghost" size="sm" onClick={() => handleDelete(r.id)}>
+                  <Button variant="ghost" size="sm" aria-label={`Delete ${r.description || "recurring transaction"}`} onClick={() => handleDelete(r.id)}>
                     Delete
                   </Button>
                 </TableCell>

@@ -7,6 +7,7 @@ import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Account, SavingsGoal } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -133,9 +134,9 @@ export default function SavingsPage() {
                 <Input id="goal-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Emergency fund" />
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Account</Label>
+                <Label htmlFor="goal-account">Account</Label>
                 <Select value={accountId} onValueChange={(v) => setAccountId(v ?? "")} required>
-                  <SelectTrigger>
+                  <SelectTrigger id="goal-account">
                     <SelectValue placeholder="Select account">
                       {(value: string | null) => (value ? accountName(value) : "Select account")}
                     </SelectValue>
@@ -154,6 +155,7 @@ export default function SavingsPage() {
                 <Input
                   id="goal-allocation"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
                   value={allocatedAmount}
@@ -169,6 +171,7 @@ export default function SavingsPage() {
                 <Input
                   id="goal-amount"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   required
@@ -191,7 +194,7 @@ export default function SavingsPage() {
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <LoadingState variant="cards" />
       ) : goals.length === 0 ? (
         <p className="text-muted-foreground">No savings goals yet.</p>
       ) : (
@@ -202,17 +205,21 @@ export default function SavingsPage() {
                 <CardTitle className="flex items-center justify-between text-base">
                   <span>{goal.name}</span>
                   <span className="flex gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => openAllocate(goal)}>
+                    <Button variant="ghost" size="sm" aria-label={`Allocate to ${goal.name}`} onClick={() => openAllocate(goal)}>
                       Allocate
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(goal.id)}>
+                    <Button variant="ghost" size="sm" aria-label={`Delete ${goal.name}`} onClick={() => handleDelete(goal.id)}>
                       Delete
                     </Button>
                   </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
-                <Progress value={goal.percentUsed} />
+                <Progress
+                  value={goal.percentUsed}
+                  aria-label={`${goal.name} savings goal`}
+                  getAriaValueText={() => `${formatCurrency(goal.currentAmount)} of ${formatCurrency(goal.targetAmount)} saved`}
+                />
                 <div className="flex justify-between text-sm text-muted-foreground">
                   <span>{formatCurrency(goal.currentAmount)} saved</span>
                   <span>{formatCurrency(goal.targetAmount)} goal</span>
@@ -272,6 +279,7 @@ export default function SavingsPage() {
               <Input
                 id="allocation"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0"
                 value={allocationInput}

@@ -7,6 +7,7 @@ import { budgetIndicatorClass, formatDate } from "@/lib/format";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { Budget, BudgetPeriod, Category } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -201,8 +202,8 @@ export default function BudgetsPage() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Categories</Label>
-                <div className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                <Label id="budget-categories-label">Categories</Label>
+                <div role="group" aria-labelledby="budget-categories-label" className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
                   {expenseCategories.map((c) => {
                     const ownerName = categoryOwner.get(c.id);
                     return (
@@ -233,6 +234,7 @@ export default function BudgetsPage() {
                 <Input
                   id="amount"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   required
@@ -241,9 +243,9 @@ export default function BudgetsPage() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Period</Label>
+                <Label htmlFor="budget-period">Period</Label>
                 <Select value={period} onValueChange={(v) => setPeriod(v as BudgetPeriod)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="budget-period">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -323,7 +325,7 @@ export default function BudgetsPage() {
       )}
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <LoadingState variant="cards" />
       ) : budgets.length === 0 ? (
         <p className="text-muted-foreground">No budgets yet.</p>
       ) : (
@@ -334,10 +336,10 @@ export default function BudgetsPage() {
                 <CardTitle className="flex items-center justify-between text-base">
                   <span>{budget.name}</span>
                   <div className="flex items-center">
-                    <Button variant="ghost" size="sm" onClick={() => openEditDialog(budget)}>
+                    <Button variant="ghost" size="sm" aria-label={`Edit ${budget.name}`} onClick={() => openEditDialog(budget)}>
                       Edit
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(budget.id)}>
+                    <Button variant="ghost" size="sm" aria-label={`Delete ${budget.name}`} onClick={() => handleDelete(budget.id)}>
                       Delete
                     </Button>
                   </div>
@@ -349,6 +351,8 @@ export default function BudgetsPage() {
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
                 <Progress
+                  aria-label={`${budget.name} budget`}
+                  getAriaValueText={() => `${formatCurrency(budget.spent)} of ${formatCurrency(budget.amount)} spent`}
                   value={Math.min(budget.percentUsed, 100)}
                   indicatorClassName={budgetIndicatorClass(budget.percentUsed)}
                 />

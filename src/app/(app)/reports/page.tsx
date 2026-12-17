@@ -6,6 +6,7 @@ import { api, ApiClientError } from "@/lib/api-client";
 import { useFormatCurrency } from "@/hooks/use-format-currency";
 import { cn } from "@/lib/utils";
 import type { Account, Budget, MonthlySummary, SpendByCategory } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,7 +72,7 @@ export default function ReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterAccountId, dateFrom, dateTo]);
 
-  if (loading) return <p className="text-muted-foreground">Loading...</p>;
+  if (loading) return <LoadingState />;
 
   return (
     <div className="flex flex-col gap-4">

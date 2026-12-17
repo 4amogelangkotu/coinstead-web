@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import type { Account, Category, Transaction, TransactionPage, TransactionType } from "@/lib/types";
+import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -232,9 +233,9 @@ export default function TransactionsPage() {
               </DialogHeader>
               <form onSubmit={handleTransfer} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                  <Label>From account</Label>
+                  <Label htmlFor="tx-from-account">From account</Label>
                   <Select value={fromAccountId} onValueChange={(v) => setFromAccountId(v ?? "")} required>
-                    <SelectTrigger>
+                    <SelectTrigger id="tx-from-account">
                       <SelectValue placeholder="Select account">
                         {(value: string | null) => (value ? accountName(value) : "Select account")}
                       </SelectValue>
@@ -249,9 +250,9 @@ export default function TransactionsPage() {
                   </Select>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label>To account</Label>
+                  <Label htmlFor="tx-to-account">To account</Label>
                   <Select value={toAccountId} onValueChange={(v) => setToAccountId(v ?? "")} required>
-                    <SelectTrigger>
+                    <SelectTrigger id="tx-to-account">
                       <SelectValue placeholder="Select account">
                         {(value: string | null) => (value ? accountName(value) : "Select account")}
                       </SelectValue>
@@ -270,6 +271,7 @@ export default function TransactionsPage() {
                   <Input
                     id="transfer-amount"
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     min="0.01"
                     required
@@ -302,9 +304,9 @@ export default function TransactionsPage() {
             </DialogHeader>
             <form onSubmit={handleCreate} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <Label>Account</Label>
+                <Label htmlFor="tx-account">Account</Label>
                 <Select value={accountId} onValueChange={(v) => setAccountId(v ?? "")} required>
-                  <SelectTrigger>
+                  <SelectTrigger id="tx-account">
                     <SelectValue placeholder="Select account">
                       {(value: string | null) => (value ? accountName(value) : "Select account")}
                     </SelectValue>
@@ -319,9 +321,9 @@ export default function TransactionsPage() {
                 </Select>
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Category</Label>
+                <Label htmlFor="tx-category">Category</Label>
                 <Select value={categoryId} onValueChange={(v) => setCategoryId(v ?? "")}>
-                  <SelectTrigger>
+                  <SelectTrigger id="tx-category">
                     <SelectValue placeholder="Uncategorized">
                       {(value: string | null) => categoryName(value)}
                     </SelectValue>
@@ -336,9 +338,9 @@ export default function TransactionsPage() {
                 </Select>
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Type</Label>
+                <Label htmlFor="tx-type">Type</Label>
                 <Select value={type} onValueChange={(v) => setType(v as TransactionType)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="tx-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -355,6 +357,7 @@ export default function TransactionsPage() {
                 <Input
                   id="amount"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   required
@@ -380,6 +383,7 @@ export default function TransactionsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Input
           placeholder="Search description..."
+          aria-label="Search descriptions"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           className="sm:w-56"
@@ -391,7 +395,7 @@ export default function TransactionsPage() {
             setPageNumber(1);
           }}
         >
-          <SelectTrigger size="sm">
+          <SelectTrigger size="sm" aria-label="Filter by account">
             <SelectValue>{(value: string | null) => (value ? accountName(value) : "All accounts")}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -410,7 +414,7 @@ export default function TransactionsPage() {
             setPageNumber(1);
           }}
         >
-          <SelectTrigger size="sm">
+          <SelectTrigger size="sm" aria-label="Filter by category">
             <SelectValue>{(value: string | null) => (value ? categoryName(value) : "All categories")}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -429,7 +433,7 @@ export default function TransactionsPage() {
             setPageNumber(1);
           }}
         >
-          <SelectTrigger size="sm">
+          <SelectTrigger size="sm" aria-label="Filter by type">
             <SelectValue>{(value: string | null) => value || "All types"}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -469,7 +473,7 @@ export default function TransactionsPage() {
       </div>
 
       {loading ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <LoadingState />
       ) : (
         <Table>
           <TableHeader>
@@ -515,7 +519,7 @@ export default function TransactionsPage() {
                 <TableCell>{accountName(t.accountId)}</TableCell>
                 <TableCell>
                   <Select value={t.categoryId ?? ""} onValueChange={(v) => handleCategoryChange(t, v || null)}>
-                    <SelectTrigger size="sm">
+                    <SelectTrigger size="sm" aria-label={`Category for ${t.description || "transaction"}`}>
                       <SelectValue>{(value: string | null) => (value ? categoryName(value) : "Uncategorized")}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -535,7 +539,12 @@ export default function TransactionsPage() {
                   <Amount value={t.amount} type={t.type} transferDirection={t.transferDirection} />
                 </TableCell>
                 <TableCell>
-                  <Button variant="ghost" size="sm" onClick={() => handleDelete(t)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Delete ${t.description || "transaction"} from ${formatDate(t.date)}`}
+                    onClick={() => handleDelete(t)}
+                  >
                     Delete
                   </Button>
                 </TableCell>
