@@ -46,6 +46,6 @@ export function financialMonthKey(date: Date, cycleStartDay: number): string {
 
 export function budgetIndicatorClass(percentUsed: number): string {
   if (percentUsed >= 100) return "bg-destructive";
-  if (percentUsed >= 80) return "bg-amber-500 dark:bg-amber-400";
+  if (percentUsed >= 80) return "bg-amber-700 dark:bg-amber-400";
   return "bg-primary";
 }

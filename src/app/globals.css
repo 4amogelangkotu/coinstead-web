@@ -28,6 +28,7 @@
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-control-border: var(--control-border);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -73,10 +74,12 @@
   --muted-foreground: #52514e;
   --accent: #d1fae5;
   --accent-foreground: #065f46;
-  --destructive: #e11d48;
+  --destructive: #be123c; /* rose-700: 4.5:1+ for small text, also on its own 10% tint */
   --border: #e1e0d9;
   --input: #e1e0d9;
-  --ring: #10b981;
+  /* Outline of inputs, selects and checkboxes: 3:1 against the page and cards (WCAG 1.4.11). */
+  --control-border: #868580;
+  --ring: #059669; /* emerald-600: the solid focus border is 3:1+ on cards */
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
@@ -93,7 +96,7 @@
   --sidebar-accent: #f0efe9;
   --sidebar-accent-foreground: #0b0b0b;
   --sidebar-border: #e1e0d9;
-  --sidebar-ring: #10b981;
+  --sidebar-ring: #059669;
 }
 
 .dark {
@@ -114,6 +117,7 @@
   --destructive: #fb7185;
   --border: #2c2c2a;
   --input: #2c2c2a;
+  --control-border: #6e6d67;
   --ring: #34d399;
   --chart-1: #3987e5;
   --chart-2: #d95926;
