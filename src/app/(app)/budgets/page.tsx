@@ -11,6 +11,8 @@ import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { amountError, requiredError, useFormErrors } from "@/lib/form-errors";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
@@ -50,6 +52,13 @@ export default function BudgetsPage() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const errors = useFormErrors({
+    name: "budget-name",
+    categories: "budget-categories",
+    amount: "amount",
+    customStart: "custom-start",
+    customEnd: "custom-end",
+  });
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
 
   const [name, setName] = useState("");
@@ -95,6 +104,7 @@ export default function BudgetsPage() {
     setPeriod("MONTHLY");
     setCustomStart(today());
     setCustomEnd(today());
+    errors.reset();
     setOpen(true);
   }
 
@@ -107,15 +117,32 @@ export default function BudgetsPage() {
     setPeriod(budget.period);
     setCustomStart(localDateInput(new Date(budget.startDate)));
     setCustomEnd(budget.endDate ? localDateInput(new Date(budget.endDate)) : today());
+    errors.reset();
     setOpen(true);
   }
 
   function toggleCategory(id: string, checked: boolean) {
     setCategoryIds((prev) => (checked ? [...prev, id] : prev.filter((c) => c !== id)));
+    errors.clear("categories");
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const invalid = errors.report({
+      name: requiredError(name, "Enter a name for the budget."),
+      categories: categoryIds.length > 0 ? undefined : "Choose at least one category.",
+      amount: amountError(amount),
+      ...(isCustom && {
+        customStart: customStart ? undefined : "Choose a start date.",
+        customEnd: !customEnd
+          ? "Choose an end date."
+          : customEnd < customStart
+            ? "Choose an end date on or after the start date."
+            : undefined,
+      }),
+    });
+    if (invalid) return;
+
     setSubmitting(true);
     try {
       if (editingBudget) {
@@ -144,7 +171,12 @@ export default function BudgetsPage() {
       setOpen(false);
       await loadBudgets();
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to save budget");
+      // 409: a chosen category already belongs to another budget.
+      if (err instanceof ApiClientError && err.status === 409) errors.report({ categories: `${err.message}.` });
+      else
+        errors.setFormError(
+          err instanceof ApiClientError ? err.message : "Couldn't save the budget. Check your connection and try again."
+        );
     } finally {
       setSubmitting(false);
     }
@@ -159,8 +191,6 @@ export default function BudgetsPage() {
   }
 
   const isCustom = period === "CUSTOM";
-  const canSubmit =
-    !!name.trim() && categoryIds.length > 0 && !!amount && (!isCustom || (!!customStart && !!customEnd));
 
   return (
     <div className="flex flex-col gap-4">
@@ -180,16 +210,20 @@ export default function BudgetsPage() {
             <DialogHeader>
               <DialogTitle>{editingBudget ? "Edit budget" : "New budget"}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="budget-name">Name</Label>
                 <Input
-                  id="budget-name"
+                  {...errors.fieldProps("name")}
                   required
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    errors.clear("name");
+                  }}
                   placeholder="e.g. Household, Summer trip"
                 />
+                <FieldError fieldId="budget-name">{errors.fieldErrors.name}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="budget-description">Description (optional)</Label>
@@ -202,7 +236,13 @@ export default function BudgetsPage() {
               </div>
               <div className="flex flex-col gap-2">
                 <Label id="budget-categories-label">Categories</Label>
-                <div role="group" aria-labelledby="budget-categories-label" className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                <div
+                  role="group"
+                  aria-labelledby="budget-categories-label"
+                  {...errors.fieldProps("categories")}
+                  tabIndex={-1}
+                  className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border p-2 aria-invalid:border-destructive"
+                >
                   {expenseCategories.map((c) => {
                     const ownerName = categoryOwner.get(c.id);
                     return (
@@ -227,19 +267,24 @@ export default function BudgetsPage() {
                     <p className="px-2 py-1.5 text-sm text-muted-foreground">No expense categories yet.</p>
                   )}
                 </div>
+                <FieldError fieldId="budget-categories">{errors.fieldErrors.categories}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="amount">Amount</Label>
                 <Input
-                  id="amount"
+                  {...errors.fieldProps("amount")}
                   type="number"
                   inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   required
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    errors.clear("amount");
+                  }}
                 />
+                <FieldError fieldId="amount">{errors.fieldErrors.amount}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="budget-period">Period</Label>
@@ -267,29 +312,38 @@ export default function BudgetsPage() {
                   <div className="flex flex-1 flex-col gap-2">
                     <Label htmlFor="custom-start">Start date</Label>
                     <Input
-                      id="custom-start"
+                      {...errors.fieldProps("customStart")}
                       type="date"
                       required
                       disabled={!!editingBudget}
                       value={customStart}
-                      onChange={(e) => setCustomStart(e.target.value)}
+                      onChange={(e) => {
+                        setCustomStart(e.target.value);
+                        errors.clear("customStart");
+                      }}
                     />
+                    <FieldError fieldId="custom-start">{errors.fieldErrors.customStart}</FieldError>
                   </div>
                   <div className="flex flex-1 flex-col gap-2">
                     <Label htmlFor="custom-end">End date</Label>
                     <Input
-                      id="custom-end"
+                      {...errors.fieldProps("customEnd")}
                       type="date"
                       required
                       min={customStart}
                       value={customEnd}
-                      onChange={(e) => setCustomEnd(e.target.value)}
+                      onChange={(e) => {
+                        setCustomEnd(e.target.value);
+                        errors.clear("customEnd");
+                      }}
                     />
+                    <FieldError fieldId="custom-end">{errors.fieldErrors.customEnd}</FieldError>
                   </div>
                 </div>
               )}
+              <FormError>{errors.formError}</FormError>
               <DialogFooter>
-                <Button type="submit" disabled={submitting || !canSubmit}>
+                <Button type="submit" disabled={submitting}>
                   {submitting ? "Saving..." : editingBudget ? "Save changes" : "Create"}
                 </Button>
               </DialogFooter>

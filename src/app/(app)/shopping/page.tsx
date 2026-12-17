@@ -11,6 +11,8 @@ import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { requiredError, useFormErrors } from "@/lib/form-errors";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -31,6 +33,7 @@ export default function ShoppingListsPage() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const errors = useFormErrors({ name: "list-name" });
   const [name, setName] = useState("");
 
   function loadLists() {
@@ -45,6 +48,7 @@ export default function ShoppingListsPage() {
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
+    if (errors.report({ name: requiredError(name, "Enter a name for the list.") })) return;
     setSubmitting(true);
     try {
       await api.post("/shopping-lists", { name });
@@ -53,7 +57,9 @@ export default function ShoppingListsPage() {
       await loadLists();
       toast.success("Shopping list created");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to create shopping list");
+      errors.setFormError(
+        err instanceof ApiClientError ? err.message : "Couldn't create the list. Check your connection and try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -73,26 +79,37 @@ export default function ShoppingListsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Shopping lists</h1>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) errors.reset();
+          }}
+        >
           <DialogTrigger render={<Button />}>New list</DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>New shopping list</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="flex flex-col gap-4">
+            <form onSubmit={handleCreate} noValidate className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="list-name">Name</Label>
                 <Input
-                  id="list-name"
+                  {...errors.fieldProps("name")}
                   required
                   autoFocus
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    errors.clear("name");
+                  }}
                   placeholder="Groceries"
                 />
+                <FieldError fieldId="list-name">{errors.fieldErrors.name}</FieldError>
               </div>
+              <FormError>{errors.formError}</FormError>
               <DialogFooter>
-                <Button type="submit" disabled={submitting || !name.trim()}>
+                <Button type="submit" disabled={submitting}>
                   {submitting ? "Creating..." : "Create"}
                 </Button>
               </DialogFooter>
