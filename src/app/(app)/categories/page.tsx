@@ -8,6 +8,8 @@ import { removeWithUndo } from "@/lib/undo-delete";
 import { LoadingState } from "@/components/loading-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldError, FormError } from "@/components/ui/field-error";
+import { requiredError, useFormErrors } from "@/lib/form-errors";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,6 +60,7 @@ export default function CategoriesPage() {
   const [name, setName] = useState("");
   const [type, setType] = useState<CategoryType>("EXPENSE");
   const [submitting, setSubmitting] = useState(false);
+  const errors = useFormErrors({ name: "name" });
   const categorySort = useSort(categories, categorySortValue);
   const categoryPagination = usePagination(categorySort.sortedItems, 10);
 
@@ -68,6 +71,7 @@ export default function CategoriesPage() {
   const [ruleKeyword, setRuleKeyword] = useState("");
   const [ruleCategoryId, setRuleCategoryId] = useState("");
   const [addingRule, setAddingRule] = useState(false);
+  const ruleErrors = useFormErrors({ keyword: "rule-keyword", category: "rule-category" });
   const [generatingRules, setGeneratingRules] = useState(false);
 
   function categoryName(id: string) {
@@ -89,6 +93,7 @@ export default function CategoriesPage() {
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
+    if (errors.report({ name: requiredError(name, "Enter a name for the category.") })) return;
     setSubmitting(true);
     try {
       await api.post("/categories", { name, type });
@@ -98,7 +103,11 @@ export default function CategoriesPage() {
       await loadCategories();
       toast.success("Category created");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to create category");
+      if (err instanceof ApiClientError && err.status === 409) errors.report({ name: `${err.message}.` });
+      else
+        errors.setFormError(
+          err instanceof ApiClientError ? err.message : "Couldn't create the category. Check your connection and try again."
+        );
     } finally {
       setSubmitting(false);
     }
@@ -116,7 +125,11 @@ export default function CategoriesPage() {
 
   async function handleAddRule(e: FormEvent) {
     e.preventDefault();
-    if (!ruleKeyword.trim() || !ruleCategoryId) return;
+    const invalid = ruleErrors.report({
+      keyword: requiredError(ruleKeyword, "Enter a keyword to look for in descriptions."),
+      category: ruleCategoryId ? undefined : "Choose the category to give matching transactions.",
+    });
+    if (invalid) return;
     setAddingRule(true);
     try {
       await api.post("/category-rules", { keyword: ruleKeyword.trim(), categoryId: ruleCategoryId });
@@ -125,7 +138,11 @@ export default function CategoriesPage() {
       await loadRules();
       toast.success("Rule added");
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to add rule");
+      if (err instanceof ApiClientError && err.status === 409) ruleErrors.report({ keyword: `${err.message}.` });
+      else
+        ruleErrors.setFormError(
+          err instanceof ApiClientError ? err.message : "Couldn't add the rule. Check your connection and try again."
+        );
     } finally {
       setAddingRule(false);
     }
@@ -160,16 +177,31 @@ export default function CategoriesPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">Categories</h1>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) errors.reset();
+          }}
+        >
           <DialogTrigger render={<Button />}>New category</DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>New category</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="flex flex-col gap-4">
+            <form onSubmit={handleCreate} noValidate className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
+                <Input
+                  {...errors.fieldProps("name")}
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    errors.clear("name");
+                  }}
+                />
+                <FieldError fieldId="name">{errors.fieldErrors.name}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="category-form-type">Type</Label>
@@ -186,6 +218,7 @@ export default function CategoriesPage() {
                   </SelectContent>
                 </Select>
               </div>
+              <FormError>{errors.formError}</FormError>
               <DialogFooter>
                 <Button type="submit" disabled={submitting}>
                   {submitting ? "Creating..." : "Create"}
@@ -274,36 +307,58 @@ export default function CategoriesPage() {
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <form onSubmit={handleAddRule} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="flex flex-1 flex-col gap-2">
-              <Label htmlFor="rule-keyword">Keyword</Label>
-              <Input
-                id="rule-keyword"
-                placeholder="e.g. PayShap"
-                value={ruleKeyword}
-                onChange={(e) => setRuleKeyword(e.target.value)}
-              />
+          <form onSubmit={handleAddRule} noValidate className="flex flex-col gap-2">
+            {/* Top-aligned, so a message under one field doesn't push the button out of line. */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+              <div className="flex flex-1 flex-col gap-2">
+                <Label htmlFor="rule-keyword">Keyword</Label>
+                <Input
+                  {...ruleErrors.fieldProps("keyword")}
+                  placeholder="e.g. PayShap"
+                  value={ruleKeyword}
+                  onChange={(e) => {
+                    setRuleKeyword(e.target.value);
+                    ruleErrors.clear("keyword");
+                  }}
+                />
+                <FieldError fieldId="rule-keyword">{ruleErrors.fieldErrors.keyword}</FieldError>
+              </div>
+              <div className="flex flex-1 flex-col gap-2">
+                <Label htmlFor="rule-category">Category</Label>
+                <Select
+                  value={ruleCategoryId}
+                  onValueChange={(v) => {
+                    setRuleCategoryId(v ?? "");
+                    ruleErrors.clear("category");
+                  }}
+                  required
+                >
+                  <SelectTrigger {...ruleErrors.fieldProps("category")} className="w-full">
+                    <SelectValue placeholder="Select category">
+                      {(value: string | null) => (value ? categoryName(value) : "Select category")}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError fieldId="rule-category">{ruleErrors.fieldErrors.category}</FieldError>
+              </div>
+              <div className="flex flex-col gap-2">
+                {/* Stands in for a label, so the button lines up with the fields. */}
+                <span aria-hidden className="hidden text-sm leading-none sm:block">
+                  &nbsp;
+                </span>
+                <Button type="submit" disabled={addingRule}>
+                  {addingRule ? "Adding..." : "Add rule"}
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-1 flex-col gap-2">
-              <Label htmlFor="rule-category">Category</Label>
-              <Select value={ruleCategoryId} onValueChange={(v) => setRuleCategoryId(v ?? "")} required>
-                <SelectTrigger id="rule-category" className="w-full">
-                  <SelectValue placeholder="Select category">
-                    {(value: string | null) => (value ? categoryName(value) : "Select category")}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button type="submit" disabled={addingRule || !ruleKeyword.trim() || !ruleCategoryId}>
-              {addingRule ? "Adding..." : "Add rule"}
-            </Button>
+            <FormError>{ruleErrors.formError}</FormError>
           </form>
 
           {rulesLoading ? (
